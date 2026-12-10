@@ -169,7 +169,8 @@ FNR == 1 { new_file() }
   }
   if (line ~ /^BAD:[[:space:]]*$/) { label = "BAD"; next }
   if (line ~ /^GOOD:[[:space:]]*$/) { label = "GOOD"; next }
-  if (line ~ /^#+ [A-Z]+-[0-9]+/ && line !~ /^### /) {
+  hp = line; sub(/^#+ /, "", hp); sub(/-.*/, "", hp)
+  if (line ~ /^#+ [A-Z]+-[0-9]+/ && line !~ /^### / && expect != "" && hp == expect) {
     err(pfile, "line " FNR, "bad heading level, expected ###")
     next
   }

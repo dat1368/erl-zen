@@ -161,10 +161,18 @@ h(X) -> X.'
 }
 
 test_wrong_heading_level() {
-  printf '## STY-01 Entry\n' >"$_tmp/lvl.md"
-  run_check "$_tmp/lvl.md"
+  mkdir -p "$_tmp/l"
+  printf '## STY-05 Title\n' >"$_tmp/l/style.md"
+  run_check "$_tmp/l/style.md"
   assert_eq 1 "$_rc" "exit"
   assert_contains "$_out" "bad heading level" "message"
+}
+
+test_prose_heading_with_other_prefix_is_fine() {
+  mkdir -p "$_tmp/v"
+  printf '# Versions\n\n## OTP-27 changes\nProse.\n\n### VER-01 Entry\n- **Rule:** r\n- **Why:** w\n- **Source:** [x](https://www.erlang.org/doc/)\n' >"$_tmp/v/otp-versions.md"
+  run_check "$_tmp/v/otp-versions.md"
+  assert_eq 0 "$_rc" "exit"
 }
 
 test_mapped_file_without_entries() {
