@@ -1,0 +1,16 @@
+#!/bin/bash
+# Test stub for rebar3. Never runs a real build. Logs "$*" to $BUILD_STUB_LOG.
+# For subcommand S in compile|xref|dialyzer:
+#   STUB_<S>_OUT   file whose contents are printed (compile: STUB_COMPILE_OUT)
+#   STUB_<S>_EXIT  exit code (default 0)
+# STUB_SLEEP=<s>   sleep first
+[ -n "${BUILD_STUB_LOG:-}" ] && printf '%s\n' "$*" >> "$BUILD_STUB_LOG"
+[ -n "${STUB_SLEEP:-}" ] && sleep "$STUB_SLEEP"
+case "$1" in
+  compile) out="${STUB_COMPILE_OUT:-}"; code="${STUB_COMPILE_EXIT:-0}" ;;
+  xref) out="${STUB_XREF_OUT:-}"; code="${STUB_XREF_EXIT:-0}" ;;
+  dialyzer) out="${STUB_DIALYZER_OUT:-}"; code="${STUB_DIALYZER_EXIT:-0}" ;;
+  *) exit 0 ;;
+esac
+[ -n "$out" ] && cat "$out"
+exit "$code"

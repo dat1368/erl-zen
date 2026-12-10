@@ -1,0 +1,316 @@
+#!/bin/bash
+cd "$(dirname "$0")/.." || exit 1
+. tests/lib/assert.sh
+
+ROOT="$PWD"
+HOOK="$ROOT/hooks/build-check.sh"
+_base="$(mktemp -d)"
+trap 'rm -rf "$_base"' EXIT
+_n=0
+_ORIG_PATH="$PATH"
+
+setup() {
+  _n=$((_n + 1))
+  T="$_base/t$_n"
+  mkdir -p "$T/proj/src" "$T/cache"
+  : > "$T/proj/rebar.config"
+  export ERL_ZEN_CACHE="$T/cache"
+  export PATH="$ROOT/tests/stubs:$_ORIG_PATH"
+  export BUILD_STUB_LOG="$T/log"
+  unset ERL_ZEN_DISABLE_BUILD ERL_ZEN_DIALYZER ERL_ZEN_BUILD_TIMEOUT
+  unset STUB_COMPILE_OUT STUB_COMPILE_EXIT STUB_XREF_OUT STUB_XREF_EXIT
+  unset STUB_DIALYZER_OUT STUB_DIALYZER_EXIT STUB_ALL_OUT STUB_ALL_EXIT
+  unset STUB_DIALYZE_OUT STUB_DIALYZE_EXIT STUB_MAKE_HAS_XREF STUB_SLEEP
+  : > "$BUILD_STUB_LOG"
+  ED="$ERL_ZEN_CACHE/s1/edited"
+  mkdir -p "$ERL_ZEN_CACHE/s1"
+  : > "$ED"
+}
+
+# mk_erlangmk <dir>: makes <dir> an erlang.mk project with src/a.erl
+mk_erlangmk() {
+  mkdir -p "$1/src"
+  : > "$1/erlang.mk"
+}
+
+# edit <file>...: records files as edited
+edit() {
+  local f
+  for f in "$@"; do printf '%s\n' "$f" >> "$ED"; done
+}
+
+# out <name> <text>: writes a stub output file, prints its path
+out() {
+  printf '%s\n' "$2" > "$T/$1"
+  printf '%s' "$T/$1"
+}
+
+# hook <active:true|false>: sets _rc, _out, _err
+hook() {
+  printf '{"session_id":"s1","stop_hook_active":%s,"cwd":"%s"}' "${1:-false}" "$T/proj" \
+    | bash "$HOOK" >"$T/out" 2>"$T/err"
+  _rc=$?
+  _out="$(cat "$T/out")"
+  _err="$(cat "$T/err")"
+}
+
+log() { cat "$BUILD_STUB_LOG"; }
+
+test_no_edits_skips() {
+  setup
+  hook
+  assert_eq 0 "$_rc" "exit"
+  assert_eq "" "$(log)" "no tool ran"
+}
+
+test_rebar3_compile_error_blocks() {
+  setup
+  edit "$T/proj/src/a.erl"
+  export STUB_COMPILE_EXIT=1
+  export STUB_COMPILE_OUT="$(out c "src/a.erl:3:1: syntax error before: '.'")"
+  hook
+  assert_eq 2 "$_rc" "exit"
+  assert_contains "$_err" "src/a.erl:3" "finding"
+  assert_contains "$_err" "build check failed (rebar3 compile)" "header"
+  assert_contains "$_err" "Fix these before finishing." "footer"
+}
+
+test_erlangmk_compile_error_blocks() {
+  setup
+  rm "$T/proj/rebar.config"
+  mk_erlangmk "$T/proj"
+  edit "$T/proj/src/a.erl"
+  export STUB_ALL_EXIT=1
+  export STUB_ALL_OUT="$(out c "src/a.erl:3:1: syntax error before: '.'")"
+  hook
+  assert_eq 2 "$_rc" "exit"
+  assert_contains "$_err" "src/a.erl:3" "finding"
+  assert_contains "$_err" "(make)" "tool step"
+}
+
+test_xref_only_when_configured() {
+  setup
+  edit "$T/proj/src/a.erl"
+  export STUB_XREF_EXIT=1
+  export STUB_XREF_OUT="$(out x "src/a.erl:7: Warning: a:foo/0 calls undefined function b:bar/0")"
+  hook
+  assert_eq 0 "$_rc" "exit without xref_checks"
+  assert_not_contains "$(log)" "xref" "xref not run"
+  echo "{xref_checks, [undefined_function_calls]}." > "$T/proj/rebar.config"
+  edit "$T/proj/src/a.erl"
+  hook
+  assert_eq 2 "$_rc" "exit with xref_checks"
+  assert_contains "$_err" "a:foo/0" "xref finding"
+  assert_contains "$_err" "(rebar3 xref)" "tool step"
+}
+
+test_erlangmk_xref() {
+  setup
+  rm "$T/proj/rebar.config"
+  mk_erlangmk "$T/proj"
+  edit "$T/proj/src/a.erl"
+  export STUB_XREF_EXIT=1
+  export STUB_XREF_OUT="$(out x "a:foo/0 calls undefined function b:bar/0")"
+  hook
+  assert_eq 2 "$_rc" "exit"
+  assert_contains "$(log)" "-n xref" "probe"
+  export STUB_MAKE_HAS_XREF=2
+  : > "$BUILD_STUB_LOG"
+  hook
+  assert_eq 0 "$_rc" "no xref target"
+}
+
+test_xref_unrelated_module_passes() {
+  setup
+  echo "{xref_checks, [undefined_function_calls]}." > "$T/proj/rebar.config"
+  edit "$T/proj/src/a.erl"
+  export STUB_XREF_EXIT=1
+  export STUB_XREF_OUT="$(out x "src/other.erl:7: Warning: other:foo/0 calls undefined function bab:bar/0")"
+  hook
+  assert_eq 0 "$_rc" "exit"
+  assert_contains "$(log)" "xref" "xref ran"
+}
+
+test_preexisting_warning_not_blocking() {
+  setup
+  edit "$T/proj/src/a.erl"
+  export STUB_COMPILE_OUT="$(out c "src/old.erl:5:1: Warning: variable 'X' is unused")"
+  hook
+  assert_eq 0 "$_rc" "exit"
+}
+
+test_edited_warning_blocks() {
+  setup
+  edit "$T/proj/src/a.erl"
+  export STUB_COMPILE_OUT="$(out c "src/a.erl:5:1: Warning: variable 'X' is unused")"
+  hook
+  assert_eq 2 "$_rc" "exit"
+  assert_contains "$_err" "src/a.erl:5:1" "warning shown"
+}
+
+test_findings_capped_at_20() {
+  setup
+  edit "$T/proj/src/a.erl"
+  local i text=""
+  for i in $(seq 1 25); do text="$text"$'\n'"src/a.erl:$i:1: error $i"; done
+  export STUB_COMPILE_EXIT=1
+  export STUB_COMPILE_OUT="$(out c "$text")"
+  hook
+  assert_contains "$_err" "src/a.erl:20:1" "20th shown"
+  assert_not_contains "$_err" "src/a.erl:21:1" "21st hidden"
+  assert_contains "$_err" "and 5 more" "overflow"
+}
+
+test_dialyzer_off_by_default() {
+  setup
+  edit "$T/proj/src/a.erl"
+  mkdir -p "$T/proj/_build/default"
+  : > "$T/proj/_build/default/rebar3_27_plt"
+  hook
+  assert_eq 0 "$_rc" "exit"
+  assert_not_contains "$(log)" "dialyzer" "dialyzer not run"
+}
+
+test_dialyzer_needs_plt() {
+  setup
+  edit "$T/proj/src/a.erl"
+  export ERL_ZEN_DIALYZER=1
+  hook
+  assert_not_contains "$(log)" "dialyzer" "no plt, not run"
+  edit "$T/proj/src/a.erl"
+  mkdir -p "$T/proj/_build/default"
+  : > "$T/proj/_build/default/rebar3_27_plt"
+  hook
+  assert_contains "$(log)" "dialyzer" "plt present, run"
+}
+
+test_dialyzer_finding_blocks() {
+  setup
+  edit "$T/proj/src/a.erl"
+  export ERL_ZEN_DIALYZER=1
+  mkdir -p "$T/proj/_build/default"
+  : > "$T/proj/_build/default/rebar3_27_plt"
+  export STUB_DIALYZER_EXIT=2
+  export STUB_DIALYZER_OUT="$(out d "src/a.erl:9:5: The call a:f(1) will never return")"
+  hook
+  assert_eq 2 "$_rc" "exit"
+  assert_contains "$_err" "(rebar3 dialyzer)" "step"
+}
+
+test_erlangmk_dialyzer_plt() {
+  setup
+  rm "$T/proj/rebar.config"
+  mk_erlangmk "$T/proj"
+  edit "$T/proj/src/a.erl"
+  export ERL_ZEN_DIALYZER=1
+  hook
+  assert_not_contains "$(log)" "dialyze" "no plt"
+  : > "$T/proj/.proj.plt"
+  edit "$T/proj/src/a.erl"
+  hook
+  assert_contains "$(log)" "dialyze" "plt present"
+}
+
+test_loop_cap() {
+  setup
+  edit "$T/proj/src/a.erl"
+  export STUB_COMPILE_EXIT=1
+  export STUB_COMPILE_OUT="$(out c "src/a.erl:3:1: boom")"
+  hook false
+  assert_eq 2 "$_rc" "first"
+  hook true
+  assert_eq 2 "$_rc" "second"
+  hook true
+  assert_eq 2 "$_rc" "third"
+  hook true
+  assert_eq 0 "$_rc" "fourth"
+  assert_contains "$_out" "gave up" "message"
+  hook false
+  assert_eq 2 "$_rc" "fresh turn resets"
+}
+
+test_success_clears_edited() {
+  setup
+  edit "$T/proj/src/a.erl"
+  hook
+  assert_eq 0 "$_rc" "exit"
+  assert_eq "" "$(cat "$ED")" "edited empty"
+  assert_eq 0 "$(cat "$ERL_ZEN_CACHE/s1/stop-count")" "count reset"
+}
+
+test_timeout_not_blocking() {
+  setup
+  edit "$T/proj/src/a.erl"
+  export STUB_SLEEP=3 ERL_ZEN_BUILD_TIMEOUT=1
+  hook
+  assert_eq 0 "$_rc" "exit"
+  assert_contains "$_out" "timed out" "note"
+  assert_contains "$(cat "$ED")" "a.erl" "edited kept"
+}
+
+test_disabled() {
+  setup
+  edit "$T/proj/src/a.erl"
+  export ERL_ZEN_DISABLE_BUILD=1
+  export STUB_COMPILE_EXIT=1
+  hook
+  assert_eq 0 "$_rc" "exit"
+  assert_eq "" "$(log)" "no tool ran"
+}
+
+test_lone_file_skipped() {
+  setup
+  mkdir -p "$T/lone"
+  edit "$T/lone/x.erl"
+  export STUB_COMPILE_EXIT=1
+  hook
+  assert_eq 0 "$_rc" "exit"
+  assert_eq "" "$(log)" "no tool ran"
+}
+
+test_paths_with_spaces() {
+  setup
+  mkdir -p "$T/my app/src"
+  : > "$T/my app/rebar.config"
+  edit "$T/my app/src/a b.erl"
+  export STUB_COMPILE_EXIT=1
+  export STUB_COMPILE_OUT="$(out c "src/a b.erl:3:1: syntax error")"
+  hook
+  assert_eq 2 "$_rc" "exit"
+  assert_contains "$_err" "src/a b.erl:3" "finding"
+  assert_contains "$_err" "my app" "root shown"
+}
+
+test_vendored_ignored() {
+  setup
+  mkdir -p "$T/proj/_build/default/lib/dep/src"
+  edit "$T/proj/_build/default/lib/dep/src/d.erl"
+  export STUB_COMPILE_EXIT=1
+  hook
+  assert_eq 0 "$_rc" "exit"
+  assert_eq "" "$(log)" "no tool ran"
+}
+
+test_two_roots_all_reported() {
+  setup
+  mkdir -p "$T/p2/src"
+  : > "$T/p2/rebar.config"
+  edit "$T/proj/src/a.erl" "$T/p2/src/b.erl"
+  export STUB_COMPILE_EXIT=1
+  export STUB_COMPILE_OUT="$(out c "src/a.erl:3:1: boom")"
+  hook
+  assert_eq 2 "$_rc" "exit"
+  assert_contains "$_err" "in $T/proj:" "proj reported"
+  assert_contains "$_err" "in $T/p2:" "p2 reported"
+}
+
+test_missing_tool_not_blocking() {
+  setup
+  edit "$T/proj/src/a.erl"
+  export PATH="/usr/bin:/bin"
+  hook
+  assert_eq 0 "$_rc" "exit"
+  assert_contains "$_out" "not found" "note"
+}
+
+run_tests
