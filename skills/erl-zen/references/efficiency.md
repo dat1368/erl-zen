@@ -31,7 +31,7 @@ add_42([]) -> [].
 
 ### EFF-02 Myth: `++` is fine with a short left operand
 - **Rule:** Use `++` only with a short left operand, such as `[X] ++ Acc` or a fixed prefix. Never put a result that grows with the input on its left side.
-- **Why:** `++` copies only its left operand. A short left side costs a constant, while a growing left side makes the loop quadratic.
+- **Why:** `++` copies only its left operand. A short left side costs a constant, while a growing left side makes the loop quadratic. The compiler rewrites `[H] ++ Acc` to `[H | Acc]`, so the two are equivalent.
 - **When this matters:** Recursive or looping code that joins lists, and reviews that flag every `++` on sight.
 - **Source:** [Efficiency Guide: Common Caveats](https://www.erlang.org/doc/system/commoncaveats.html) (Operator `++`)
 - **Min OTP:** 25
@@ -47,13 +47,12 @@ GOOD:
 ```erlang
 rev(L) -> rev(L, []).
 
-rev([H | T], Acc) -> rev(T, [H] ++ Acc);
+rev([H | T], Acc) -> rev(T, [H | Acc]);
 rev([], Acc) -> Acc.
 ```
-
 ### EFF-03 Build binaries by appending in a loop, or as iolists
 - **Rule:** Grow a binary with `<<Acc/binary, New/binary>>`, with the accumulator first, or collect parts in an iolist and convert once at the end. Do not prepend the accumulator to new data in a loop.
-- **Why:** The runtime optimizes appends to the most recent result and grows it in place. Prepending, or reusing an old accumulator after sending it or storing it in ETS, copies the whole binary.
+- **Why:** The runtime grows the most recent append result in place, so appending to it is cheap. Appending to an older version, or prepending, copies the whole binary. Sending the accumulator, storing it in ETS or matching on it also forces the next append to copy (matching shrinks it).
 - **When this matters:** Encoders, serializers and any loop that assembles a large binary from pieces.
 - **Source:** [Efficiency Guide: Constructing and Matching Binaries](https://www.erlang.org/doc/system/binaryhandling.html) (Constructing Binaries)
 - **Min OTP:** 25
@@ -74,10 +73,9 @@ join([P | T], Acc) -> join(T, <<Acc/binary, P/binary>>).
 
 join_io(Parts) -> iolist_to_binary(Parts).
 ```
-
 ### EFF-04 Match binaries in function heads and keep the match context
-- **Rule:** Walk a binary with `<<H, T/binary>>` patterns in function heads and recurse on `T`. Do not slice it with `binary:part/3` or `split_binary/2` at each step.
-- **Why:** Recursive head matching reuses a single match context and creates no sub binary per step. Run `erlc +bin_opt_info` temporarily to see where the compiler could not do this.
+- **Rule:** Walk a binary with `<<H, T/binary>>` patterns in function heads and recurse on `T`. Do not slice it with `binary:part/3` or `split_binary/2` at each step, and avoid returning or sharing the binary in the middle of the match.
+- **Why:** Recursive head matching reuses a single match context. Slicing allocates a sub binary per step, and using the binary as a value mid-match makes the compiler create one. Compile with `+bin_opt_info` temporarily to see where reuse was lost.
 - **When this matters:** Parsers, tokenizers and protocol decoders that scan a binary byte by byte.
 - **Source:** [Efficiency Guide: Constructing and Matching Binaries](https://www.erlang.org/doc/system/binaryhandling.html) (Matching Binaries)
 - **Min OTP:** 25
@@ -96,7 +94,6 @@ GOOD:
 count(<<>>, N) -> N;
 count(<<_, Rest/binary>>, N) -> count(Rest, N + 1).
 ```
-
 ### EFF-05 Avoid needless binary-to-list conversions
 - **Rule:** Process a binary by matching on it. Do not turn it into a list with `binary_to_list/1` just to iterate and then convert back.
 - **Why:** The list needs a cell for each byte, while binary matching walks the original data through one match context.
@@ -164,31 +161,30 @@ label(#{name := Name, x := X, y := Y}) -> {Name, X, Y}.
 ```
 
 ### EFF-08 Accumulate and reverse; never `Acc ++ [X]`
-- **Rule:** Build a list by prepending with `[X | Acc]` and call `lists:reverse/1` once at the end. Do not append each element with `Acc ++ [X]`.
-- **Why:** Each `Acc ++ [X]` copies the whole accumulator, so the loop does quadratic work.
-- **When this matters:** Any hand-written loop that collects a result list.
+- **Rule:** When you write an accumulator loop that needs extra state, prepend with `[X | Acc]` and call `lists:reverse/1` once at the end. Do not append each element with `Acc ++ [X]`. For a plain map or filter, use a comprehension (EFF-10).
+- **Why:** Each `Acc ++ [X]` copies the whole accumulator, so the loop does quadratic work. Accumulate-and-reverse is only needed where a comprehension cannot express the loop.
+- **When this matters:** Hand-written loops that carry state besides the result, such as a seen-set.
 - **Source:** [Efficiency Guide: List Handling](https://www.erlang.org/doc/system/listhandling.html) (Creating a List)
 - **Min OTP:** 25
 - **Elvis:** not lintable
 
 BAD:
 ```erlang
-evens(L) -> evens(L, []).
+unique(L) -> unique(L, #{}, []).
 
-evens([], Acc) -> Acc;
-evens([H | T], Acc) when H rem 2 =:= 0 -> evens(T, Acc ++ [H]);
-evens([_ | T], Acc) -> evens(T, Acc).
+unique([], _Seen, Acc) -> Acc;
+unique([H | T], Seen, Acc) when is_map_key(H, Seen) -> unique(T, Seen, Acc);
+unique([H | T], Seen, Acc) -> unique(T, Seen#{H => true}, Acc ++ [H]).
 ```
 
 GOOD:
 ```erlang
-evens(L) -> evens(L, []).
+unique(L) -> unique(L, #{}, []).
 
-evens([], Acc) -> lists:reverse(Acc);
-evens([H | T], Acc) when H rem 2 =:= 0 -> evens(T, [H | Acc]);
-evens([_ | T], Acc) -> evens(T, Acc).
+unique([], _Seen, Acc) -> lists:reverse(Acc);
+unique([H | T], Seen, Acc) when is_map_key(H, Seen) -> unique(T, Seen, Acc);
+unique([H | T], Seen, Acc) -> unique(T, Seen#{H => true}, [H | Acc]).
 ```
-
 ### EFF-09 Avoid `lists:flatten/1`
 - **Rule:** Do not call `lists:flatten/1` to join a list of lists; use `lists:append/1`. Do not flatten before handing data to a port or to `list_to_binary/1`; build a deep list instead, such as `[String, 0]` for a terminated string.
 - **Why:** `lists:flatten/1` builds a whole new list and costs more than `++`. Ports and the list-to-binary BIFs accept deep lists as they are.
@@ -251,8 +247,8 @@ pick(_) -> none.
 ```
 
 ### EFF-12 Call functions directly; avoid `apply/3` with a variable argument list
-- **Rule:** Call local and remote functions directly, or through a fun created once, in hot paths. Do not use `apply/3` with an argument list whose length is unknown at compile time. Do not reorder function clauses to speed them up.
-- **Why:** A fun call is only slightly slower than a direct call, while `apply/3` with an unknown-length argument list is the slowest kind. The compiler already optimizes pattern matching in clauses.
+- **Rule:** Call functions directly in hot paths, with the arguments written out so the arity is known at compile time. Do not use `apply/3` with an argument list built at run time. Keep a frequently used callback as a fun. Do not reorder function clauses to speed them up.
+- **Why:** The guide ranks direct and fun calls fastest, then `Mod:Fun(...)` with a known arity, and `apply/3` with a list of unknown length slowest. The compiler already optimizes pattern matching in clauses.
 - **When this matters:** Dispatch loops, callbacks and anything called per message or per element.
 - **Source:** [Efficiency Guide: Functions](https://www.erlang.org/doc/system/eff_guide_functions.html) (Function Calls)
 - **Min OTP:** 25
@@ -267,13 +263,11 @@ run_all(Mod, Fun, Items) ->
 GOOD:
 ```erlang
 run_all(Mod, Fun, Items) ->
-    F = fun Mod:Fun/1,
-    [F(Item) || Item <- Items].
+    [Mod:Fun(Item) || Item <- Items].
 ```
-
 ### EFF-13 ETS: use `select` with a match spec, not `tab2list` and a filter
 - **Rule:** Fetch a subset of an ETS table with `ets:select/2` and a match specification, or with `ets:lookup/2` when the key is known. Do not call `ets:tab2list/1` and filter in Erlang.
-- **Why:** `ets:tab2list/1` copies every object into the calling process before you discard most of them. `select` returns only the matches.
+- **Why:** `ets:tab2list/1` copies every object into the calling process before you discard most of them. `select` copies only the matches, but it still scans the whole table unless the key is bound, so design lookups around the key.
 - **When this matters:** Large or frequently scanned tables, especially under concurrent access.
 - **Source:** [Efficiency Guide: Tables and Databases](https://www.erlang.org/doc/system/tablesdatabases.html) (tab2list)
 - **Min OTP:** 25
@@ -290,12 +284,11 @@ GOOD:
 older_than(Tab, Min) ->
     ets:select(Tab, [{{'$1', '$2'}, [{'>', '$2', Min}], ['$1']}]).
 ```
-
 ### EFF-14 ETS: set `read_concurrency` and `write_concurrency` for shared tables
-- **Rule:** For a table shared by many processes, set `{read_concurrency, true}` when reads far outnumber writes, and `{write_concurrency, auto}` when many processes write. Leave both off for tables used by one process or with a few interleaved reads and writes.
-- **Why:** The defaults lock the whole table for every write. `read_concurrency` makes reads cheaper but switching between reads and writes costlier, and `auto` adapts to actual contention.
+- **Rule:** For a table shared by many processes, set `{read_concurrency, true}` when reads far outnumber writes, and `{write_concurrency, auto}` when many processes write. Leave both off for tables used by one process or with a few interleaved reads and writes. If you read `ets:info(Tab, size)` or `memory` often, such as for cache eviction, add `{decentralized_counters, false}`.
+- **Why:** The defaults lock the whole table for every write. `read_concurrency` makes reads cheaper but switching between reads and writes costlier, and `auto` adapts to contention. `auto` also turns on decentralized counters, which make `size` and `memory` lookups much slower.
 - **When this matters:** Caches, registries and counters used from many processes.
-- **Source:** [ets:new/2 options](https://www.erlang.org/doc/apps/stdlib/ets.html#new/2) (write_concurrency, read_concurrency)
+- **Source:** [ets:new/2 options](https://www.erlang.org/doc/apps/stdlib/ets.html#new/2) (write_concurrency, read_concurrency, decentralized_counters)
 - **Min OTP:** 25
 - **Elvis:** not lintable
 
@@ -310,9 +303,9 @@ GOOD:
 new_cache() ->
     ets:new(cache, [set, public, named_table,
                     {read_concurrency, true},
-                    {write_concurrency, auto}]).
+                    {write_concurrency, auto},
+                    {decentralized_counters, false}]).
 ```
-
 ### EFF-15 Mnesia: add indexes; use dirty operations only when consistency allows
 - **Rule:** For lookups on a non-key field, add an index with `mnesia:add_table_index/2` and use `mnesia:index_read/3`. Use `mnesia:dirty_*` calls only when you accept giving up transaction isolation, for example for a single-writer table.
 - **Why:** Matching on a non-key field scans the table, while an index trades memory for direct access. Dirty operations skip transaction locking and give no consistency guarantee under parallel updates.
@@ -339,9 +332,9 @@ by_age(Age) ->
     mnesia:transaction(fun() -> mnesia:index_read(person, Age, #person.age) end).
 ```
 
-### EFF-16 Message passing copies terms: send keys or references, not large terms
-- **Rule:** Send or capture only the data the receiver needs. Pull the needed fields out of a record or map before `spawn/1` or before building a fun that will be sent; for bulk data, send a key and let the receiver read it from ETS.
-- **Why:** Messages, spawn arguments and the environment of a fun are copied, except literals and large binaries on the same node. A fun that mentions `State#state.info` copies the whole `State`, and copying can lose shared subterms and grow the term.
+### EFF-16 Message passing copies terms: send only what the receiver needs
+- **Rule:** Send or capture only the data the receiver needs. Pull the needed fields out of a record or map before `spawn/1` or before building a fun that will be sent. A key or reference helps only when the receiver then fetches a small part, for example with `ets:lookup_element/3` or a narrow `select`.
+- **Why:** Messages, spawn arguments and the environment of a fun are copied, except literals and large (refc) binaries on the same node. A fun that mentions `State#state.info` copies the whole `State`, and copying loses shared subterms and can grow the term. Reading a whole object from ETS copies it too; `persistent_term:get/1` does not copy.
 - **When this matters:** Spawning from a `gen_server` that has big state, and sending large terms between hot processes.
 - **Source:** [Efficiency Guide: Common Caveats](https://www.erlang.org/doc/system/commoncaveats.html) (Accidental Copying and Loss of Sharing)
 - **Min OTP:** 25
@@ -352,7 +345,9 @@ BAD:
 -record(state, {info, data}).
 
 report(State) ->
-    spawn(fun() -> io:format("~p~n", [State#state.info]) end).
+    spawn(fun() -> handle(State#state.info) end).
+
+handle(_Info) -> ok.
 ```
 
 GOOD:
@@ -361,12 +356,13 @@ GOOD:
 
 report(State) ->
     Info = State#state.info,
-    spawn(fun() -> io:format("~p~n", [Info]) end).
-```
+    spawn(fun() -> handle(Info) end).
 
+handle(_Info) -> ok.
+```
 ### EFF-17 Keep process state small; hibernate processes that go idle
-- **Rule:** Keep long-lived process state lean and move bulk data to ETS or `persistent_term`. Make a process that is idle for long stretches after a burst return `hibernate` (or call `proc_lib:hibernate/3`).
-- **Why:** Hibernation garbage-collects the process and shrinks its heap to the live data, and the process wakes on the next message. Do not hibernate busy processes, since each wake-up costs another collection.
+- **Rule:** Keep long-lived process state lean. Put read-mostly data such as config or lookup tables in `persistent_term`, never data that changes often. Hibernate a process after a burst when it will then sit idle, by returning `hibernate` or with the `{hibernate_after, Ms}` start option.
+- **Why:** Hibernation runs a full-sweep garbage collection and shrinks the heap to the live data, and the heap grows again after wake-up, so do not hibernate busy processes. Updating or erasing an existing `persistent_term` key triggers a global scan that can collect every process holding the old value.
 - **When this matters:** Many mostly idle processes, such as sessions or connection handlers, that once held large temporary data.
 - **Source:** [erlang:hibernate/3](https://www.erlang.org/doc/apps/erts/erlang.html#hibernate/3) (hibernate)
 - **Min OTP:** 25
@@ -374,25 +370,21 @@ report(State) ->
 
 BAD:
 ```erlang
-handle_info(flush, #{buffer := Buf} = State) ->
-    ok = send_all(Buf),
-    {noreply, State#{buffer := []}}.
-
-send_all(_Buf) -> ok.
+handle_cast({job_done, _Id}, State) ->
+    {noreply, maps:remove(job, State)}.
 ```
 
 GOOD:
 ```erlang
-handle_info(flush, #{buffer := Buf} = State) ->
-    ok = send_all(Buf),
-    {noreply, State#{buffer := []}, hibernate}.
+handle_cast({job_done, _Id}, State) ->
+    {noreply, maps:remove(job, State), hibernate}.
 
-send_all(_Buf) -> ok.
+start_link() ->
+    gen_server:start_link(?MODULE, [], [{hibernate_after, 30000}]).
 ```
-
-### EFF-18 NIFs: work longer than 1 ms must use a dirty scheduler or be chunked
-- **Rule:** Keep each NIF call under about 1 ms. For longer jobs, split the work into bounded calls from Erlang, or declare the NIF dirty (flag set on the C side). Treat a NIF as a last resort.
-- **Why:** A NIF blocks its normal scheduler for the whole call and hurts the responsiveness of the VM. Dirty schedulers and chunked calls keep the normal ones free.
+### EFF-18 NIFs: work longer than 1 ms must use a dirty scheduler, yield or be chunked
+- **Rule:** Keep each NIF call under about 1 ms. For longer jobs, split the work into bounded calls from Erlang, make the NIF yield (`enif_consume_timeslice`, `enif_schedule_nif`), or declare it dirty (flag set on the C side). Treat a NIF as a last resort.
+- **Why:** A NIF blocks its normal scheduler for the whole call and hurts the responsiveness of the VM. Chunked, yielding and dirty NIFs keep the normal schedulers free.
 - **When this matters:** Any NIF that handles large inputs or may block, including wrappers around third-party libraries.
 - **Source:** [erl_nif: Long-running NIFs](https://www.erlang.org/doc/apps/erts/erl_nif.html#lengthy_work) (Long-running NIFs)
 - **Min OTP:** 25
@@ -400,8 +392,10 @@ send_all(_Buf) -> ok.
 
 BAD:
 ```erlang
--export([crc/1]).
 -nifs([crc_update/2]).
+-on_load(init/0).
+
+init() -> erlang:load_nif(filename:join(code:priv_dir(crc), "crc_nif"), 0).
 
 crc_update(_Crc, _Data) -> erlang:nif_error(nif_not_loaded).
 
@@ -410,11 +404,10 @@ crc(Big) -> crc_update(0, Big).
 
 GOOD:
 ```erlang
--export([crc/1]).
 -nifs([crc_update/2]).
 -on_load(init/0).
 
-init() -> erlang:load_nif("./crc_nif", 0).
+init() -> erlang:load_nif(filename:join(code:priv_dir(crc), "crc_nif"), 0).
 
 crc_update(_Crc, _Data) -> erlang:nif_error(nif_not_loaded).
 
@@ -423,7 +416,6 @@ crc(Big) -> crc(Big, 0).
 crc(<<Chunk:65536/binary, Rest/binary>>, Crc) -> crc(Rest, crc_update(Crc, Chunk));
 crc(Last, Crc) -> crc_update(Crc, Last).
 ```
-
 ### EFF-19 Atoms are never collected: no `list_to_atom/1` on external input
 - **Rule:** Never convert input from outside the node into an atom with `list_to_atom/1` or `binary_to_atom/1,2`. Match the allowed values explicitly, or use `list_to_existing_atom/1` or `binary_to_existing_atom/2` when the atoms are already loaded.
 - **Why:** Atoms are not garbage-collected, and the node crashes when the atom table is full, which is 1,048,576 entries by default. Unchecked input turns that into a denial-of-service hole.
@@ -446,7 +438,7 @@ parse_action(_Other) -> {error, unknown_action}.
 
 ### EFF-20 Know the system limits
 - **Rule:** Do not create processes, ports or atoms from unbounded input. Bound concurrency, and compare `erlang:system_info/1` counts with their limits in health checks. Raise a limit at startup (`+P`, `+Q`, `+t`) only when the design needs it.
-- **Why:** By default a node allows 1,048,576 processes and atoms and often 16,384 ports. Hitting a limit crashes the node or fails new connections.
+- **Why:** By default a node allows 1,048,576 processes and atoms and often 16,384 ports. Past the process limit `spawn` raises `system_limit` and the node survives, while a full atom table crashes the node. The number of ETS tables is limited only by memory.
 - **When this matters:** Servers that spawn per request or connection, and nodes that create atoms or open many sockets.
 - **Source:** [Efficiency Guide: System Limits](https://www.erlang.org/doc/system/system_limits.html) (Processes, Atoms, Open ports)
 - **Min OTP:** 25
@@ -462,14 +454,17 @@ handle(_Request) -> ok.
 
 GOOD:
 ```erlang
-limits() ->
-    #{processes => {erlang:system_info(process_count), erlang:system_info(process_limit)},
-      ports => {erlang:system_info(port_count), erlang:system_info(port_limit)},
-      atoms => {erlang:system_info(atom_count), erlang:system_info(atom_limit)}}.
-```
+handle_all([], _Max) -> ok;
+handle_all(Requests, Max) ->
+    Batch = lists:sublist(Requests, Max),
+    Refs = [element(2, spawn_monitor(fun() -> handle(R) end)) || R <- Batch],
+    [receive {'DOWN', Ref, process, _, _} -> ok end || Ref <- Refs],
+    handle_all(lists:nthtail(length(Batch), Requests), Max).
 
+handle(_Request) -> ok.
+```
 ### EFF-21 Measure first: `tprof`, `eprof`/`fprof`, `timer:tc`
-- **Rule:** Profile a realistic workload before optimizing. Use `tprof` to find hot functions, `eprof` or `fprof` for time per function, and `timer:tc/1` only for comparing repeated runs of a candidate change.
+- **Rule:** Profile a realistic workload before optimizing. Use `tprof` to find hot functions (its `call_time` type gives time per function like `eprof`), `fprof` when you need a detailed call graph, and `timer:tc/1` only for comparing repeated runs of a candidate change.
 - **Why:** Guesses about bottlenecks are often wrong, and tuning code that is not hot only makes it harder to read. `tprof` can measure call counts, call time or memory per call.
 - **When this matters:** Before any performance change, and when reviewing a patch that claims a speedup.
 - **Source:** [Efficiency Guide: Profiling](https://www.erlang.org/doc/system/profiling.html) (Never Guess About Performance Bottlenecks)
@@ -493,7 +488,6 @@ profile_run(Inputs) ->
 
 work(Input) -> Input.
 ```
-
 ### EFF-22 Keep text as binaries; use `string` and `unicode`
 - **Rule:** Keep text as UTF-8 binaries and work on it with the `string` and `unicode` modules. Do not convert to a character list and use the obsolete Latin-1 list functions such as `string:to_upper/1`.
 - **Why:** A binary stores text compactly, and the `string` functions take binaries or lists and return the same kind. They handle full Unicode and grapheme clusters; the old functions do not.
