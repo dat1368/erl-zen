@@ -265,4 +265,64 @@ test_records_edited() {
   assert_eq 2 "$(printf '%s\n' "$ed" | wc -l | tr -d ' ')" "unique"
 }
 
+test_no_baseline_silent() {
+  setup
+  add_after "$F" "start() ->" "    %% VIOLATION no_deep_nesting"
+  hook post s1 "$F"
+  assert_eq 0 "$_rc" "exit"
+  assert_eq "" "$_err" "silent"
+}
+
+test_stale_baseline_dropped() {
+  setup
+  hook pre s1 "$F"
+  add_after "$F" "start() ->" "    %% VIOLATION no_deep_nesting"
+  ELVIS_STUB_SLEEP=3 ERL_ZEN_ELVIS_TIMEOUT=1 hook pre s1 "$F"
+  add_after "$F" "-module(clean)." "%% harmless"
+  hook post s1 "$F"
+  assert_eq 0 "$_rc" "exit"
+}
+
+test_insert_function_before_spec_finding() {
+  setup
+  printf '%s\n' '-module(m).' '' 'old() ->' '    ok.' '' '-spec foo() -> ok. %% VIOLATION some_rule' 'foo() ->' '    ok.' > "$F"
+  hook pre s1 "$F"
+  printf '%s\n' '-module(m).' '' 'old() ->' '    ok.' '' 'mid() ->' '    ok.' '' '-spec foo() -> ok. %% VIOLATION some_rule' 'foo() ->' '    ok.' > "$F"
+  hook post s1 "$F"
+  assert_eq 0 "$_rc" "exit"
+}
+
+test_renamed_function_not_new() {
+  setup
+  add_after "$F" "old() ->" "    %% VIOLATION max_function_length"
+  hook pre s1 "$F"
+  awk '{ sub(/^old\(\)/, "renamed()"); print }' "$F" > "$F.new" && mv "$F.new" "$F"
+  hook post s1 "$F"
+  assert_eq 0 "$_rc" "exit"
+}
+
+test_umbrella_root_config() {
+  setup
+  mkdir -p "$T/umb/.git" "$T/umb/apps/x/src"
+  : > "$T/umb/elvis.config"
+  : > "$T/umb/apps/x/rebar.config"
+  U="$T/umb/apps/x/src/u.erl"
+  cp "$F" "$U"
+  export ELVIS_STUB_LOG="$T/log"
+  hook pre s1 "$U"
+  assert_contains "$(cat "$T/log")" "$T/umb/elvis.config" "root config"
+}
+
+test_dir_named_deps_linted() {
+  setup
+  mkdir -p "$T/deps/proj/src"
+  : > "$T/deps/proj/rebar.config"
+  D="$T/deps/proj/src/d.erl"
+  cp "$F" "$D"
+  hook pre s1 "$D"
+  add_after "$D" "start() ->" "    %% VIOLATION no_deep_nesting"
+  hook post s1 "$D"
+  assert_eq 2 "$_rc" "exit"
+}
+
 run_tests

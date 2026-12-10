@@ -23,7 +23,9 @@ case "$file" in
   *) cwd="$(json_get "$input" cwd)"; file="${cwd:-$PWD}/$file" ;;
 esac
 
-is_vendored "$file" && exit 0
+root="$(project_root "$file")"
+rel="${file#"$root"/}"
+is_vendored "$rel" && exit 0
 
 lintable=0
 case "$file" in *.erl|*.hrl) lintable=1 ;; esac
@@ -34,37 +36,65 @@ fi
 
 cache="$(cache_dir "$sid")"
 key="$(path_key "$file")"
-root="$(project_root "$file")"
-rel="${file#"$root"/}"
 bin="${ERL_ZEN_ELVIS:-elvis}"
+tmp="$cache/.tmp.$$"
+trap 'rm -f "$tmp".*' EXIT
 
-# lint_file <file> <outfile>: writes RULE<TAB>FUNCTION<TAB>LINE<TAB>MESSAGE lines.
+# find_config: first elvis.config from the project root up to the git
+# toplevel (or the filesystem root), else the plugin default.
+find_config() {
+  local d="$root"
+  while :; do
+    if [ -f "$d/elvis.config" ]; then
+      printf '%s' "$d/elvis.config"
+      return 0
+    fi
+    { [ -e "$d/.git" ] || [ "$d" = "/" ] || [ -z "$d" ]; } && break
+    d="${d%/*}"
+    [ -n "$d" ] || d="/"
+  done
+  printf '%s' "$plugin_root/config/elvis.config"
+}
+
+# lint_file <outfile>: writes RULE<TAB>FUNCTION<TAB>LINE<TAB>MESSAGE lines.
 # Returns 0 ok, 124 timeout, 3 elvis failed, 4 elvis missing.
 lint_file() {
-  local f="$1" out="$2" cfg raw rc n rule msg fn
+  local out="$1" cfg rc n rule msg
   command -v "$bin" >/dev/null 2>&1 || return 4
-  cfg="$root/elvis.config"
-  [ -f "$cfg" ] || cfg="$plugin_root/config/elvis.config"
-  raw="$(mktemp "${TMPDIR:-/tmp}/erlzen-elvis.XXXXXX")" || return 3
+  cfg="$(find_config)"
   (cd "$root" && run_with_timeout "${ERL_ZEN_ELVIS_TIMEOUT:-5}" \
-    "$bin" rock --output-format parsable --config "$cfg" "$f") >"$raw" 2>/dev/null
+    "$bin" rock --output-format parsable --config "$cfg" "$rel") >"$tmp.raw" 2>/dev/null
   rc=$?
-  : > "$out"
-  if [ "$rc" = 124 ]; then
-    rm -f "$raw"
-    return 124
-  fi
-  if ! grep -Eq '^[^:]+:[0-9]+:[a-z_]+:' "$raw"; then
-    rm -f "$raw"
+  [ "$rc" = 124 ] && return 124
+  grep -E '^[^:]+:[^:]*:[a-z_]+:' "$tmp.raw" > "$tmp.match"
+  if [ ! -s "$tmp.match" ]; then
+    : > "$tmp.lint"
+    mv "$tmp.lint" "$out"
     [ "$rc" = 0 ] && return 0
     return 3
   fi
-  grep -E '^[^:]+:[0-9]+:[a-z_]+:' "$raw" | while IFS=: read -r _ n rule msg; do
-    fn="$(fn_at_line "$f" "$n")"
-    printf '%s\t%s\t%s\t%s\n' "$rule" "$fn" "$n" "$msg"
-  done | sort -t "$TAB" -k3,3n > "$out.sorted"
-  mv "$out.sorted" "$out"
-  rm -f "$raw"
+  while IFS=: read -r _ n rule msg; do
+    printf '%s\t%s\t%s\n' "$n" "$rule" "$msg"
+  done < "$tmp.match" > "$tmp.parsed"
+  # Annotate every finding with its enclosing function in one pass. Findings
+  # on attribute lines (starting with "-") and bad line numbers are module-level.
+  awk -F'\t' '
+    FILENAME == ARGV[1] {
+      if ($0 ~ /^[a-z][A-Za-z0-9_@]*\(/) { s = $0; sub(/\(.*/, "", s); name = s }
+      else if ($0 ~ /^\047[^\047]+\047\(/) { s = $0; sub(/^\047/, "", s); sub(/\047\(.*/, "", s); name = s }
+      fn[FNR] = name; attr[FNR] = (substr($0, 1, 1) == "-"); last = FNR
+      next
+    }
+    {
+      n = $1; rule = $2; msg = substr($0, length($1) + length($2) + 3); f = "-"
+      if (n !~ /^[0-9]+$/) n = 0
+      else if (n > 0) {
+        m = (n > last) ? last : n
+        if (m > 0 && !attr[m] && fn[m] != "") f = fn[m]
+      }
+      print rule "\t" f "\t" n "\t" msg
+    }' "$file" "$tmp.parsed" | sort -t "$TAB" -k3,3n > "$tmp.lint"
+  mv "$tmp.lint" "$out"
   return 0
 }
 
@@ -77,15 +107,15 @@ notify_once() {
 
 if [ "$mode" = pre ]; then
   mkdir -p "$cache/baseline"
+  # Never leave a baseline from an earlier cycle behind.
+  rm -f "$cache/baseline/$key"
   if [ ! -f "$file" ]; then
-    : > "$cache/baseline/$key"
+    : > "$tmp.base"
+    mv "$tmp.base" "$cache/baseline/$key"
     exit 0
   fi
-  tmp="$(mktemp "${TMPDIR:-/tmp}/erlzen-base.XXXXXX")" || exit 0
-  if lint_file "$file" "$tmp"; then
-    mv "$tmp" "$cache/baseline/$key"
-  else
-    rm -f "$tmp" "$tmp.sorted"
+  if lint_file "$tmp.base"; then
+    mv "$tmp.base" "$cache/baseline/$key"
   fi
   exit 0
 fi
@@ -101,9 +131,7 @@ esac
 [ "${ERL_ZEN_DISABLE_ELVIS:-}" = 1 ] && exit 0
 [ -f "$file" ] || exit 0
 
-after="$(mktemp "${TMPDIR:-/tmp}/erlzen-after.XXXXXX")" || exit 0
-trap 'rm -f "$after" "$after.sorted" "$after.rep"' EXIT
-lint_file "$file" "$after"
+lint_file "$tmp.after"
 rc=$?
 case "$rc" in
   4)
@@ -121,35 +149,39 @@ esac
 [ -f "$cache/baseline/$key" ] || exit 0
 
 touch "$cache/reported"
-result="$(awk -F'\t' -v pk="$key" -v out="$after.rep" '
+result="$(awk -F'\t' -v pk="$key" -v out="$tmp.rep" '
   FILENAME == ARGV[1] { rk = $1 FS $2 FS $3; rc[rk] = $4; ro[++rn] = rk; next }
-  FILENAME == ARGV[2] { b[$1 FS $2]++; next }
-  { k = $1 FS $2; n[k]++; L[k, n[k]] = $0; if (n[k] == 1) ord[++on] = k; tot++ }
+  FILENAME == ARGV[2] { b[$1 FS $2]++; bt[$1]++; next }
+  { k = $1 FS $2; n[k]++; L[k, n[k]] = $0; if (n[k] == 1) ord[++on] = k; at[$1]++; tot++ }
   END {
-    shown = 0
+    shown = 0; skipped = 0
     for (i = 1; i <= on; i++) {
       k = ord[i]; d = n[k] - b[k]
       if (d <= 0) continue
+      split(k, kp, FS)
+      if (at[kp[1]] <= bt[kp[1]]) continue
       rk = pk FS k
       if (!(rk in rc)) { ro[++rn] = rk; rc[rk] = 0 }
-      if (rc[rk] >= 2) continue
+      if (rc[rk] >= 2) { skipped += d; continue }
       rc[rk]++
       for (j = n[k] - d + 1; j <= n[k]; j++) { print "F\t" L[k, j]; shown++ }
     }
-    print "T\t" tot "\t" shown
+    print "T\t" tot "\t" shown "\t" skipped
     printf "" > out
     for (i = 1; i <= rn; i++) print ro[i] FS rc[ro[i]] > out
-  }' "$cache/reported" "$cache/baseline/$key" "$after")"
-[ -f "$after.rep" ] && cp "$after.rep" "$cache/reported"
+  }' "$cache/reported" "$cache/baseline/$key" "$tmp.after")"
+[ -f "$tmp.rep" ] && mv "$tmp.rep" "$cache/reported"
+rm -f "$cache/baseline/$key"
 
 shown="$(printf '%s\n' "$result" | awk -F'\t' '$1 == "T" { print $3 }')"
 total="$(printf '%s\n' "$result" | awk -F'\t' '$1 == "T" { print $2 }')"
+skipped="$(printf '%s\n' "$result" | awk -F'\t' '$1 == "T" { print $4 }')"
 [ -n "$shown" ] && [ "$shown" -gt 0 ] || exit 0
 
 {
   echo "erl-zen: elvis found $shown new issue(s) in $rel:"
   printf '%s\n' "$result" | awk -F'\t' -v rel="$rel" '$1 == "F" { print rel ":" $4 " " $2 ": " $5 }'
-  echo "($((total - shown)) pre-existing issue(s) ignored)"
+  echo "($((total - shown - skipped)) pre-existing issue(s) ignored)"
   echo "Fix these in the code you just wrote. Do not add -elvis suppressions or edit elvis.config."
 } >&2
 exit 2
