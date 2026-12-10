@@ -325,4 +325,72 @@ test_dir_named_deps_linted() {
   assert_eq 2 "$_rc" "exit"
 }
 
+_vendored_case() {
+  # _vendored_case <dir relative to proj> : dep with own markers is skipped
+  V="$T/proj/$1/src/v.erl"
+  mkdir -p "$(dirname "$V")"
+  cp "$F" "$V"
+  hook pre s1 "$V"
+  add_after "$V" "start() ->" "    %% VIOLATION no_deep_nesting"
+  hook post s1 "$V"
+  assert_eq 0 "$_rc" "exit $1"
+  assert_eq "" "$_err" "silent $1"
+  local ed="$(cat "$ERL_ZEN_CACHE/s1/edited" 2>/dev/null)"
+  assert_not_contains "$ed" "v.erl" "not recorded $1"
+}
+
+test_build_dep_with_rebar_config_skipped() {
+  setup
+  mkdir -p "$T/proj/_build/default/lib/x"
+  : > "$T/proj/_build/default/lib/x/rebar.config"
+  _vendored_case _build/default/lib/x
+}
+
+test_build_dep_with_git_skipped() {
+  setup
+  mkdir -p "$T/proj/_build/default/lib/y/.git"
+  _vendored_case _build/default/lib/y
+}
+
+test_erlang_mk_dep_skipped() {
+  setup
+  mkdir -p "$T/proj/deps/x"
+  : > "$T/proj/deps/x/erlang.mk"
+  : > "$T/proj/deps/x/Makefile"
+  _vendored_case deps/x
+}
+
+test_rebar_deps_with_git_skipped() {
+  setup
+  mkdir -p "$T/proj/.git" "$T/proj/deps/z/.git"
+  : > "$T/proj/deps/z/rebar.config"
+  _vendored_case deps/z
+}
+
+test_crash_with_colons_not_findings() {
+  setup
+  cat > "$T/bin_elvis" <<'EOS'
+#!/bin/bash
+echo "ERROR: rebar_core:bad_thing: crash"
+exit 1
+EOS
+  chmod +x "$T/bin_elvis"
+  export ERL_ZEN_ELVIS="$T/bin_elvis"
+  hook pre s1 "$F"
+  hook post s1 "$F"
+  assert_eq 0 "$_rc" "exit"
+  assert_contains "$_out" "elvis failed" "failed message"
+}
+
+test_rename_plus_new_reports_one() {
+  setup
+  add_after "$F" "old() ->" "    %% VIOLATION max_function_length"
+  hook pre s1 "$F"
+  awk '{ sub(/^old\(\)/, "renamed()"); print }' "$F" > "$F.new" && mv "$F.new" "$F"
+  add_after "$F" "start() ->" "    %% VIOLATION max_function_length"
+  hook post s1 "$F"
+  assert_eq 2 "$_rc" "exit"
+  assert_contains "$_err" "found 1 new issue(s)" "exactly one"
+}
+
 run_tests

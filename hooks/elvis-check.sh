@@ -25,7 +25,27 @@ esac
 
 root="$(project_root "$file")"
 rel="${file#"$root"/}"
-is_vendored "$rel" && exit 0
+
+# outer_root: topmost dir with rebar.config/erlang.mk, walking up to the git
+# toplevel (a .git directly under a deps/ dir is a dependency's own, not it).
+outer_root() {
+  local d="${file%/*}" outer="" parent
+  [ -n "$d" ] || d="/"
+  while :; do
+    { [ -e "$d/rebar.config" ] || [ -e "$d/erlang.mk" ]; } && outer="$d"
+    if [ -e "$d/.git" ]; then
+      parent="${d%/*}"
+      [ "${parent##*/}" = deps ] || break
+    fi
+    [ "$d" = "/" ] && break
+    d="${d%/*}"
+    [ -n "$d" ] || d="/"
+  done
+  printf '%s' "${outer:-$root}"
+}
+case "$file" in */_build/*|*/_checkouts/*) exit 0 ;; esac
+outer="$(outer_root)"
+is_vendored "${file#"$outer"/}" && exit 0
 
 lintable=0
 case "$file" in *.erl|*.hrl) lintable=1 ;; esac
@@ -66,7 +86,7 @@ lint_file() {
     "$bin" rock --output-format parsable --config "$cfg" "$rel") >"$tmp.raw" 2>/dev/null
   rc=$?
   [ "$rc" = 124 ] && return 124
-  grep -E '^[^:]+:[^:]*:[a-z_]+:' "$tmp.raw" > "$tmp.match"
+  awk -F: -v r="$rel" '{ f = $1; sub(/^\.\//, "", f) } f == r && $2 ~ /^-?[0-9]*$/ && $3 ~ /^[a-z_]+$/' "$tmp.raw" > "$tmp.match"
   if [ ! -s "$tmp.match" ]; then
     : > "$tmp.lint"
     mv "$tmp.lint" "$out"
@@ -155,15 +175,23 @@ result="$(awk -F'\t' -v pk="$key" -v out="$tmp.rep" '
   { k = $1 FS $2; n[k]++; L[k, n[k]] = $0; if (n[k] == 1) ord[++on] = k; at[$1]++; tot++ }
   END {
     shown = 0; skipped = 0
-    for (i = 1; i <= on; i++) {
+    for (r in at) rem[r] = at[r] - bt[r]
+    for (i = on; i >= 1; i--) {
       k = ord[i]; d = n[k] - b[k]
       if (d <= 0) continue
       split(k, kp, FS)
-      if (at[kp[1]] <= bt[kp[1]]) continue
+      if (rem[kp[1]] <= 0) continue
+      if (d > rem[kp[1]]) d = rem[kp[1]]
+      rem[kp[1]] -= d
       rk = pk FS k
       if (!(rk in rc)) { ro[++rn] = rk; rc[rk] = 0 }
       if (rc[rk] >= 2) { skipped += d; continue }
-      rc[rk]++
+      rc[rk]++; eff[k] = d
+    }
+    for (i = 1; i <= on; i++) {
+      k = ord[i]
+      if (!(k in eff)) continue
+      d = eff[k]
       for (j = n[k] - d + 1; j <= n[k]; j++) { print "F\t" L[k, j]; shown++ }
     }
     print "T\t" tot "\t" shown "\t" skipped
