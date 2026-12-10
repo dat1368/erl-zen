@@ -102,6 +102,25 @@ test_run_with_timeout_kills_child_process() {
   sleep 0.3
   assert_exit 1 "command killed" -- kill -0 "$pid"
 }
+test_run_with_timeout_kills_grandchild() {
+  local pid rc
+  run_with_timeout 1 sh -c 'sh -c "echo \$\$ > \"'"$_tmp"'/gpid\"; sleep 30" & wait' 2>/dev/null
+  rc=$?
+  assert_eq 124 "$rc" "timeout code"
+  pid=$(cat "$_tmp/gpid")
+  sleep 0.3
+  assert_exit 1 "grandchild killed" -- kill -0 "$pid"
+}
+test_run_with_timeout_kills_term_ignorer() {
+  local start rc
+  start=$(date +%s)
+  run_with_timeout 1 sh -c 'echo $$ > "'"$_tmp"'/ipid"; trap "" TERM; while :; do sleep 1; done' 2>/dev/null
+  rc=$?
+  assert_eq 124 "$rc" "timeout code"
+  [ $(( $(date +%s) - start )) -le 4 ] || _assert_fail "TERM-ignorer outlived escalation"
+  sleep 0.3
+  assert_exit 1 "ignorer killed" -- kill -0 "$(cat "$_tmp/ipid")"
+}
 
 test_fn_at_line() {
   local f=tests/fixtures/fn_lines.erl
@@ -115,6 +134,11 @@ test_system_message() {
   assert_eq '{"systemMessage": "a \"b\""}' "$(system_message 'a "b"')" "quotes"
   assert_eq '{"systemMessage": "a\\b"}' "$(system_message 'a\b')" "backslash"
   assert_eq '{"systemMessage": "l1\nl2"}' "$(system_message "$(printf 'l1\nl2')")" "newline"
+}
+
+test_system_message_tab_cr() {
+  assert_eq '{"systemMessage": "a\tb"}' "$(system_message "$(printf 'a\tb')")" "tab"
+  assert_eq '{"systemMessage": "a\rb"}' "$(system_message "a"$'\r'"b")" "cr"
 }
 
 test_source_has_no_side_effects() {

@@ -134,32 +134,41 @@ path_key() {
 }
 
 # run_with_timeout <seconds> <cmd...>: the command's exit code, or 124 on
-# timeout. Kills the command (and its direct children) and the watcher.
+# timeout. The command runs in its own process group (job control inside a
+# subshell, so the caller's shell options are untouched); on timeout the whole
+# group gets TERM, then KILL after a 1 s grace period.
 run_with_timeout() {
-  local secs="$1" cpid wpid rc flag
+  local secs="$1" flag
   shift
   flag="$(mktemp "${TMPDIR:-/tmp}/erlzen.XXXXXX")" || return 1
-  "$@" &
-  cpid=$!
   (
-    sleep "$secs" &
-    spid=$!
-    trap 'kill "$spid" 2>/dev/null; exit 0' TERM
-    wait "$spid"
-    echo timeout > "$flag"
-    pkill -P "$cpid" 2>/dev/null
-    kill "$cpid" 2>/dev/null
-  ) >/dev/null 2>&1 &
-  wpid=$!
-  wait "$cpid" 2>/dev/null
-  rc=$?
-  kill "$wpid" 2>/dev/null
-  wait "$wpid" 2>/dev/null
-  if [ -s "$flag" ]; then
-    rc=124
-  fi
-  rm -f "$flag"
-  return "$rc"
+    set -m
+    "$@" &
+    cpid=$!
+    (
+      sleep "$secs" &
+      spid=$!
+      trap 'kill "$spid" 2>/dev/null; exit 0' TERM
+      wait "$spid"
+      echo timeout > "$flag"
+      kill -TERM -- "-$cpid" 2>/dev/null
+      sleep 1 &
+      spid=$!
+      wait "$spid"
+      kill -KILL -- "-$cpid" 2>/dev/null
+    ) >/dev/null 2>&1 &
+    wpid=$!
+    wait "$cpid" 2>/dev/null
+    rc=$?
+    kill "$wpid" 2>/dev/null
+    wait "$wpid" 2>/dev/null
+    if [ -s "$flag" ]; then
+      kill -KILL -- "-$cpid" 2>/dev/null
+      rc=124
+    fi
+    rm -f "$flag"
+    exit "$rc"
+  )
 }
 
 # fn_at_line <file> <line>: bare name of the function enclosing <line>, or -.
