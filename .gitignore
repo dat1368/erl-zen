@@ -1,0 +1,6 @@
+_build/
+*.beam
+erl_crash.dump
+tests/tmp/
+.superpowers/
+.DS_Store

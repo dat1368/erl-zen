@@ -1,0 +1,7 @@
+{
+  "name": "erl-zen",
+  "version": "0.1.0",
+  "description": "Erlang/OTP skills and hooks for implementing and reviewing Erlang code",
+  "license": "Apache-2.0",
+  "keywords": ["erlang", "otp", "elvis"]
+}

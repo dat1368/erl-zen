@@ -1,0 +1,12 @@
+{
+  "name": "erl-zen",
+  "owner": {
+    "name": "erl-zen contributors"
+  },
+  "plugins": [
+    {
+      "name": "erl-zen",
+      "source": "./"
+    }
+  ]
+}
