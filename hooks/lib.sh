@@ -151,11 +151,11 @@ run_with_timeout() {
       trap 'kill "$spid" 2>/dev/null; exit 0' TERM
       wait "$spid"
       echo timeout > "$flag"
-      kill -TERM -- "-$cpid" 2>/dev/null
+      kill -TERM -- "-$cpid" 2>/dev/null || kill -TERM "$cpid" 2>/dev/null
       sleep 1 &
       spid=$!
       wait "$spid"
-      kill -KILL -- "-$cpid" 2>/dev/null
+      kill -KILL -- "-$cpid" 2>/dev/null || kill -KILL "$cpid" 2>/dev/null
     ) >/dev/null 2>&1 &
     wpid=$!
     wait "$cpid" 2>/dev/null
@@ -183,11 +183,20 @@ fn_at_line() {
 
 # system_message <text>: {"systemMessage": "<escaped text>"}
 system_message() {
-  local t="$1" bs='\' dbl='\\' q='"' nl=$'\n' tab=$'\t' cr=$'\r'
-  t="${t//"$bs"/$dbl}"
-  t="${t//$q/$bs$q}"
-  t="${t//$nl/${bs}n}"
-  t="${t//$tab/${bs}t}"
-  t="${t//$cr/${bs}r}"
-  printf '{"systemMessage": "%s"}\n' "$t"
+  # Char loop: no ${var//pat/repl}, whose replacement quoting differs between
+  # bash 3.2 and 5.2 (patsub_replacement).
+  local t="$1" out="" c
+  while [ -n "$t" ]; do
+    c="${t:0:1}"
+    t="${t:1}"
+    case "$c" in
+      '\') out="$out"'\\' ;;
+      '"') out="$out"'\"' ;;
+      $'\n') out="$out"'\n' ;;
+      $'\t') out="$out"'\t' ;;
+      $'\r') out="$out"'\r' ;;
+      *) out="$out$c" ;;
+    esac
+  done
+  printf '{"systemMessage": "%s"}\n' "$out"
 }
