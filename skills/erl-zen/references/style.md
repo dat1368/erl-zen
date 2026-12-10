@@ -60,7 +60,8 @@ describe(_) -> unknown.
 
 ### STY-03 Use `maybe` for `{ok, _}` / `{error, _}` chains
 - **Rule:** Chain two or more fallible steps with `maybe` and `?=` instead of nested `case`. Do not write a `maybe` with a single `?=`; use a plain `case`.
-- **Why:** The first non-matching value leaves the block unchanged, so the error path needs no code. Version gate: OTP 25 needs `-feature(maybe_expr, enable).` plus the runtime flag, OTP 26 needs only the attribute, OTP 27+ has it on by default.
+- **Why:** A non-matching value becomes the result of the `maybe`, or goes to its `else` clauses; with `else` but no matching clause it raises `else_clause`. The error path needs no extra code.
+  Version gate: OTP 25 needs `-feature(maybe_expr, enable).` plus the runtime flag, OTP 26 needs only the attribute, OTP 27+ has it on by default.
 - **Source:** [EEP-49: Value-Based Error Handling Mechanisms](https://www.erlang.org/eeps/eep-0049) (Specification)
 - **Min OTP:** 25
 - **Elvis:** `no_single_match_maybe`
@@ -89,7 +90,7 @@ load_cart(_User) -> {ok, cart}.
 ```
 
 ### STY-04 Use `if` only for up to three guard branches
-- **Rule:** Use `if` only when it has at most three branches, all of them guard tests. Do not build `true ->` ladders; move longer decisions into function clauses with guards.
+- **Rule:** Use `if` only for up to three guard branches. Do not build longer chains, especially ladders ending in a `true ->` catch-all; use function clauses with guards instead.
 - **Why:** An `if` cannot match on shape, and a long chain ending in `true ->` hides the default case. Clauses with guards read better and nest less.
 - **Source:** [Erlang Guidelines](https://github.com/inaka/erlang_guidelines) (Avoid if expressions)
 - **Min OTP:** 25
@@ -119,7 +120,7 @@ grade(_Score) -> f.
 
 ### STY-05 Keep functions to 30 lines
 - **Rule:** Keep each function at 30 lines or fewer, not counting comments and blank lines. Split longer ones into named steps.
-- **Why:** Long functions mix several jobs and are hard to read and test. The team's Elvis config fails functions over 30 lines.
+- **Why:** Long functions mix several jobs and are hard to read and test. The bundled Elvis config fails functions over 30 lines.
 - **Source:** [Erlang Guidelines](https://github.com/inaka/erlang_guidelines) (Keep functions small)
 - **Min OTP:** 25
 - **Elvis:** `max_function_length`
@@ -183,23 +184,31 @@ totals(Items) ->
 
 BAD:
 ```erlang
-handle(Msg) ->
-    case Msg of
-        {add, X, Y} ->
-            Sum = X + Y,
-            io_lib:format("sum=~p", [Sum]);
-        {mul, X, Y} ->
-            Product = X * Y,
-            io_lib:format("product=~p", [Product])
+handle(Key, Cache) ->
+    case maps:find(Key, Cache) of
+        {ok, #{expires := Exp, value := V}} ->
+            Age = max(Exp - erlang:system_time(second), 0),
+            Entry = #{value => V, age => Age},
+            {hit, Entry};
+        error ->
+            Stamp = erlang:system_time(second),
+            Entry = #{value => none, stamp => Stamp},
+            {miss, Entry}
     end.
 ```
 
 GOOD:
 ```erlang
-handle({add, X, Y}) -> render(sum, X + Y);
-handle({mul, X, Y}) -> render(product, X * Y).
+handle(Key, Cache) ->
+    case maps:find(Key, Cache) of
+        {ok, Found} -> hit(Found);
+        error -> miss()
+    end.
 
-render(Label, Value) -> io_lib:format("~p=~p", [Label, Value]).
+hit(#{expires := Exp, value := V}) ->
+    {hit, #{value => V, age => max(Exp - erlang:system_time(second), 0)}}.
+
+miss() -> {miss, #{value => none, stamp => erlang:system_time(second)}}.
 ```
 
 ### STY-07 Put `-spec` on every exported function
@@ -243,8 +252,12 @@ GOOD:
 ```erlang
 -export([retry/2]).
 
--spec retry(fun(() -> Result), pos_integer()) -> {ok, Result} | {error, exhausted}.
-retry(Fun, Times) when Times > 0 -> {ok, Fun()}.
+-spec retry(fun(() -> Result), pos_integer()) -> Result.
+retry(Fun, 1) -> Fun();
+retry(Fun, Times) ->
+    try Fun()
+    catch error:_ -> retry(Fun, Times - 1)
+    end.
 ```
 
 ### STY-09 Give record fields types
@@ -344,63 +357,63 @@ parse(Bin) ->
 
 BAD:
 ```erlang
-load(File) ->
+convert(Bin) ->
     try
-        try file:read_file(File)
-        catch error:Reason -> {error, Reason}
+        try {ok, binary_to_integer(Bin)}
+        catch error:badarg -> {ok, binary_to_float(Bin)}
         end
     catch
-        error:_ -> {error, crash}
+        error:badarg -> {error, bad_number}
     end.
 ```
 
 GOOD:
 ```erlang
-load(File) ->
-    try read(File)
-    catch error:_ -> {error, crash}
+convert(Bin) ->
+    try {ok, to_number(Bin)}
+    catch error:badarg -> {error, bad_number}
     end.
 
-read(File) ->
-    try file:read_file(File)
-    catch error:Reason -> {error, Reason}
+to_number(Bin) ->
+    try binary_to_integer(Bin)
+    catch error:badarg -> binary_to_float(Bin)
     end.
 ```
 
-### STY-14 Throw only where the same module catches it
-- **Rule:** Use `throw/1` only for a local, non-local return that a `try` in the same module catches. Never let a `throw` leave an exported function; turn it into `{error, Reason}` at the boundary.
-- **Why:** A throw that escapes into callers is an undeclared return value that specs and Dialyzer cannot describe. Keeping both ends in one module keeps the jump readable.
+### STY-14 Use `throw` only inside one module
+- **Rule:** Use `throw/1` only as a last resort to leave deep recursion early within one module, and catch it in that module's entry function. Never let a `throw` escape an exported function; return a normal value or `{error, Reason}` instead.
+- **Why:** A throw that escapes into callers is an undeclared return value that specs and Dialyzer cannot describe. Keeping both ends in one module keeps the jump easy to follow.
 - **Source:** [Erlang Guidelines](https://github.com/inaka/erlang_guidelines) (Avoid non-local returns)
 - **Min OTP:** 25
 - **Elvis:** not lintable
 
 BAD:
 ```erlang
--export([check/1]).
+-export([find_negative/1]).
 
-check(X) when X < 0 -> throw(negative);
-check(X) -> X.
+find_negative({node, L, R}) -> find_negative(L), find_negative(R);
+find_negative(N) when N < 0 -> throw({found, N});
+find_negative(_) -> ok.
 ```
 
 GOOD:
 ```erlang
--export([check/1]).
+-export([find_negative/1]).
 
-check(X) ->
-    try validate(X) of
-        Ok -> {ok, Ok}
-    catch
-        throw:negative -> {error, negative}
+find_negative(Tree) ->
+    try walk(Tree), none
+    catch throw:{found, N} -> {ok, N}
     end.
 
-validate(X) when X < 0 -> throw(negative);
-validate(X) -> X.
+walk({node, L, R}) -> walk(L), walk(R);
+walk(N) when N < 0 -> throw({found, N});
+walk(_) -> ok.
 ```
 
 ### STY-15 Return `{error, Reason}` for expected failures; let bugs crash
-- **Rule:** Return `{error, Reason}` for failures callers should handle, such as missing input or a busy resource. Do not catch programming errors like `badarg` or `function_clause`; let the process crash.
+- **Rule:** Return `{error, Reason}` for failures callers should handle, such as missing input or a busy resource. Do not catch your own bugs, such as `function_clause`; let the process crash. Catching `badarg` from converting external input is fine.
 - **Why:** Callers can match on expected failures in their own code. A crash on a bug keeps the fault visible and lets the supervisor restart the process.
-- **Source:** [EEP-49: Value-Based Error Handling Mechanisms](https://www.erlang.org/eeps/eep-0049) (Motivation)
+- **Source:** [Erlang Reference Manual: Errors and Error Handling](https://www.erlang.org/doc/system/errors.html) (Handling of Run-time Errors in Erlang)
 - **Min OTP:** 25
 - **Elvis:** not lintable
 
@@ -423,23 +436,27 @@ lookup(Key, Map) ->
 ```
 
 ### STY-16 Do not make dynamic calls on unvalidated input
-- **Rule:** Never build a module, function or atom name from external input and then call it. Map the input to a fixed set of known targets first, and reject anything else.
-- **Why:** Calling arbitrary modules lets outside data pick the code that runs. Creating atoms from input can also exhaust the atom table.
+- **Rule:** Never turn external input into a module, function or atom name and then call it. Map the input to a fixed set of known targets, or use `binary_to_existing_atom/2` against a whitelist, and reject anything else.
+- **Why:** Calling arbitrary modules lets outside data pick the code that runs, and `binary_to_atom/2` on input can exhaust the atom table. A module variable passed in by trusted code, such as a callback module, is a normal OTP pattern.
 - **Source:** [Erlang Guidelines](https://github.com/inaka/erlang_guidelines) (Avoid dynamic calls)
 - **Min OTP:** 25
 - **Elvis:** `no_invalid_dynamic_calls`
 
 BAD:
 ```erlang
-run(Mod, Arg) ->
+run(Name, Arg) ->
+    Mod = binary_to_atom(Name, utf8),
     Mod:handle(Arg).
 ```
 
 GOOD:
 ```erlang
-run(json, Arg) -> json_handler:handle(Arg);
-run(xml, Arg) -> xml_handler:handle(Arg);
+run(<<"json">>, Arg) -> json_handle(Arg);
+run(<<"xml">>, Arg) -> xml_handle(Arg);
 run(_Other, _Arg) -> {error, unknown_format}.
+
+json_handle(Arg) -> {json, Arg}.
+xml_handle(Arg) -> {xml, Arg}.
 ```
 
 ### STY-17 Use atoms or options instead of boolean parameters
@@ -508,8 +525,8 @@ tag_request(Id) ->
 ```
 
 ### STY-20 Name macros in upper case and do not wrap module names
-- **Rule:** Write macro names in `UPPER_SNAKE_CASE`. Do not define macros that stand for a module or function name just to call through them; write the module name out.
-- **Why:** Upper case marks macros at a glance. A call through a name macro cannot be found by grep or followed by tools.
+- **Rule:** Write macro names in `UPPER_SNAKE_CASE`. Do not define a macro whose only job is to stand for a module name in calls; write the module out. The predefined `?MODULE` is fine.
+- **Why:** Upper case marks macros at a glance. A macro standing in for a module name makes readers expand it to see what is called.
 - **Source:** [Erlang Guidelines](https://github.com/inaka/erlang_guidelines) (Uppercase macros)
 - **Min OTP:** 25
 - **Elvis:** `macro_naming_convention`
@@ -539,50 +556,54 @@ wait() -> timer:sleep(?TIMEOUT_MS).
 
 BAD:
 ```erlang
--export([new/0]).
+%% account.hrl, included by account.erl and billing.erl
 -record(account, {id :: pos_integer(), balance :: integer()}).
 
-new() -> #account{id = 1, balance = 0}.
+%% billing.erl: depends on the field layout
+charge(#account{balance = B} = A, Amount) ->
+    A#account{balance = B - Amount}.
 ```
 
 GOOD:
 ```erlang
--export([new/0, balance/1]).
+-export([balance/1, debit/2]).
 -record(account, {id :: pos_integer(), balance :: integer()}).
 -opaque account() :: #account{}.
 -export_type([account/0]).
 
--spec new() -> account().
-new() -> #account{id = 1, balance = 0}.
-
 -spec balance(account()) -> integer().
 balance(#account{balance = B}) -> B.
+
+-spec debit(account(), integer()) -> account().
+debit(#account{balance = B} = A, Amount) -> A#account{balance = B - Amount}.
 ```
 
 ### STY-22 Use maps for open data and records for fixed state
-- **Rule:** Use a map for data with optional or open-ended keys, such as decoded JSON or options. Use a record for a fixed set of fields that one module owns.
+- **Rule:** Use a map for data with optional or open-ended keys, such as options or decoded JSON. Use a record for a fixed set of fields that one module owns, such as server state.
 - **Why:** Records give compile-time field checks and fast access but are rigid. Maps take any key set but give up those checks, so each tool fits its own case.
-- **Source:** [Erlang Reference Manual: Data Types](https://www.erlang.org/doc/system/data_types.html) (Map)
+- **Source:** [Erlang Reference Manual: Data Types](https://www.erlang.org/doc/system/data_types.html) (Map and Record)
 - **Min OTP:** 25
 - **Elvis:** not lintable
 
 BAD:
 ```erlang
--record(opts, {a, b, c, d, e}).
+-record(opts, {timeout, retries, verbose}).
 
-timeout(#opts{a = A}) -> A.
+init(#opts{retries = Retries}) -> {ok, Retries}.
 ```
 
 GOOD:
 ```erlang
--record(conn, {socket :: port() | undefined, state = idle :: idle | busy}).
+-record(state, {socket :: gen_tcp:socket() | undefined, retries :: non_neg_integer()}).
 
-timeout(Opts) -> maps:get(timeout, Opts, 5000).
+init(Opts) ->
+    Retries = maps:get(retries, Opts, 3),
+    {ok, #state{socket = undefined, retries = Retries}}.
 ```
 
 ### STY-23 Follow the naming conventions
 - **Rule:** Write atoms, function names and variables in the conventional case: `snake_case` for atoms and functions, `CamelCase` for variables. Name modules in `snake_case` too, with one convention per project.
-- **Why:** Predictable names let readers tell variables from atoms at a glance. The team's Elvis config checks the atom, function and variable naming rules.
+- **Why:** Predictable names let readers tell variables from atoms at a glance. The bundled Elvis config checks the atom, function and variable naming rules.
 - **Source:** [Erlang Guidelines](https://github.com/inaka/erlang_guidelines) (Naming)
 - **Min OTP:** 25
 - **Elvis:** `atom_naming_convention`, `function_naming_convention`, `variable_naming_convention`
@@ -617,7 +638,7 @@ GOOD:
 ```erlang
 -export([lookup/1]).
 
--spec lookup(term()) -> {ok, term()} | {error, not_found}.
+-spec lookup(atom()) -> {ok, binary()} | {error, not_found}.
 lookup(Key) ->
     gen_server:call(?MODULE, {lookup, Key}).
 ```
@@ -679,7 +700,7 @@ first([]) -> none.
 ```
 
 ### STY-28 Do not leave `io:format` or debug calls in production code
-- **Rule:** Remove `io:format`, `io:fwrite`, `erlang:display` and similar debug output before merging. Use `logger` for output that must remain.
+- **Rule:** Remove `io:format`, `io:fwrite`, `erlang:display` and similar debug output before merging. Use `logger` for output that must remain; deliberate CLI or escript output, and `io:format(Device, ...)` to an explicit device, are fine.
 - **Why:** Raw output ignores log levels, handlers and formatting, and it can flood the console or block on slow standard output.
 - **Source:** [Erlang Guidelines](https://github.com/inaka/erlang_guidelines) (No debug calls)
 - **Min OTP:** 25
@@ -702,30 +723,34 @@ process(Item) ->
 ```
 
 ### STY-29 Make errors loud: log with context at the right level
-- **Rule:** Log every error you handle and cannot recover from, with the reason and the identifying data. Use the `logger` macros and pick the level by impact: `?LOG_ERROR` for failures, `?LOG_WARNING` for recoverable oddities, `?LOG_INFO` or `?LOG_DEBUG` for normal flow.
-- **Why:** A swallowed error leaves nothing to debug later. The right level keeps real problems visible and lets you filter the noise.
+- **Rule:** Log an error where it is finally handled, once, not at every layer it passes through. Include identifiers and the reason, not whole payloads, and pick the `logger` macro by impact: `?LOG_ERROR` for failures, `?LOG_WARNING` for recoverable oddities, `?LOG_INFO` or `?LOG_DEBUG` for normal flow.
+- **Why:** A swallowed error leaves nothing to debug later, while repeated logging buries it in duplicates. The right level keeps real problems visible and lets you filter the noise.
 - **Source:** [Erlang Logger User's Guide](https://www.erlang.org/doc/apps/kernel/logger_chapter.html) (Logger API)
 - **Min OTP:** 25
 - **Elvis:** not lintable
 
 BAD:
 ```erlang
-save(Rec) ->
-    case store:put(Rec) of
-        ok -> ok;
+handle(Req) ->
+    case process(Req) of
+        {ok, Result} -> Result;
         {error, _} -> error
     end.
+
+process(_Req) -> {ok, done}.
 ```
 
 GOOD:
 ```erlang
 -include_lib("kernel/include/logger.hrl").
 
-save(Rec) ->
-    case store:put(Rec) of
-        ok -> ok;
+handle(#{id := Id} = Req) ->
+    case process(Req) of
+        {ok, Result} -> Result;
         {error, Reason} ->
-            ?LOG_ERROR(#{what => save_failed, reason => Reason, record => Rec}),
-            {error, Reason}
+            ?LOG_ERROR(#{what => request_failed, id => Id, reason => Reason}),
+            {error, failed}
     end.
+
+process(_Req) -> {ok, done}.
 ```
