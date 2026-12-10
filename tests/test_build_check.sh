@@ -132,6 +132,15 @@ test_xref_unrelated_module_passes() {
   assert_contains "$(log)" "xref" "xref ran"
 }
 
+test_xref_progress_line_not_a_finding() {
+  setup
+  echo "{xref_checks, [undefined_function_calls]}." > "$T/proj/rebar.config"
+  edit "$T/proj/src/a.erl"
+  export STUB_XREF_OUT="$(out x "===> Compiling a")"
+  hook
+  assert_eq 0 "$_rc" "rebar3 progress line naming the module is not a finding"
+}
+
 test_preexisting_warning_not_blocking() {
   setup
   edit "$T/proj/src/a.erl"

@@ -100,6 +100,7 @@ compile_filter() {
 mention_filter() {
   awk '
     FNR == NR { if ($0 != "") tok[++n] = $0; next }
+    index($0, "===>") { next }
     {
       for (i = 1; i <= n; i++) {
         t = tok[i]; s = $0; off = 0

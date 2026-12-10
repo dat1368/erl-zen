@@ -1,0 +1,86 @@
+#!/bin/bash
+# End-to-end test with the real elvis and rebar3 on PATH (not part of tests/run.sh).
+# Prints SKIP and exits 0 when either tool is missing or rebar3 does not run.
+cd "$(dirname "$0")/.." || exit 1
+. tests/lib/assert.sh
+
+ROOT="$PWD"
+if ! command -v elvis >/dev/null 2>&1 || ! command -v rebar3 >/dev/null 2>&1 \
+  || ! rebar3 version >/dev/null 2>&1; then
+  echo "SKIP integration: elvis and a working rebar3 are required"
+  exit 0
+fi
+
+_base="$(mktemp -d)"
+trap 'rm -rf "$_base"' EXIT
+APP="$_base/my app"
+cp -R tests/fixtures/rebar3_app "$APP"
+export ERL_ZEN_CACHE="$_base/cache"
+export CLAUDE_PLUGIN_ROOT="$ROOT"
+FILE="$APP/src/demo.erl"
+
+# run_hook <script> [args]: stdin JSON as Claude Code sends it; sets _rc, _err
+run_hook() {
+  local script="$1"; shift
+  printf '{"session_id":"it1","cwd":"%s","tool_name":"Edit","tool_input":{"file_path":"%s"},"stop_hook_active":false}' \
+    "$APP" "$FILE" | "$ROOT/hooks/$script" "$@" >"$_base/out" 2>"$_base/err"
+  _rc=$?
+  _err="$(cat "$_base/err")"; [ -n "$DBG" ] && echo "[$script rc=$_rc] $_err" >&2
+}
+
+test_hooks_json_parses() {
+  assert_exit 0 "hooks.json parses and has the three events" -- \
+    erl -noshell -eval '
+      {ok, B} = file:read_file("hooks/hooks.json"),
+      #{<<"hooks">> := H} = json:decode(B),
+      [<<"PostToolUse">>, <<"PreToolUse">>, <<"Stop">>] = lists:sort(maps:keys(H)),
+      halt(0).' -eval 'halt(1)'
+}
+
+test_scripts_executable() {
+  assert_exit 0 "elvis-check.sh executable" -- test -x hooks/elvis-check.sh
+  assert_exit 0 "build-check.sh executable" -- test -x hooks/build-check.sh
+}
+
+test_end_to_end() {
+  run_hook elvis-check.sh pre
+  assert_eq 0 "$_rc" "pre exits 0"
+
+  cat >> "$FILE" <<'EOF'
+
+nest(A, B, C) ->
+    case A of
+        1 ->
+            case B of
+                1 ->
+                    case C of
+                        1 -> ok;
+                        _ -> no
+                    end;
+                _ -> no
+            end;
+        _ -> no
+    end.
+EOF
+  run_hook elvis-check.sh post
+  assert_eq 2 "$_rc" "post exits 2 on nesting"
+  assert_contains "$_err" "no_deep_nesting" "post names no_deep_nesting"
+
+  printf '\nbroken( -> ok.\n' >> "$FILE"
+  run_hook build-check.sh
+  assert_eq 2 "$_rc" "build-check exits 2 on syntax error"
+  assert_contains "$_err" "demo.erl:" "build-check names demo.erl:<line>"
+
+  # fix both: restore the original file
+  cp tests/fixtures/rebar3_app/src/demo.erl "$FILE"
+  run_hook elvis-check.sh post
+  assert_eq 0 "$_rc" "post exits 0 after fix"
+  run_hook build-check.sh
+  assert_eq 0 "$_rc" "build-check exits 0 after fix"
+}
+
+test_fixture_stays_clean() {
+  assert_exit 1 "no _build in the fixture" -- test -e tests/fixtures/rebar3_app/_build
+}
+
+run_tests
