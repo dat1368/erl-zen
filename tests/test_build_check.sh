@@ -21,6 +21,7 @@ setup() {
   unset STUB_COMPILE_OUT STUB_COMPILE_EXIT STUB_XREF_OUT STUB_XREF_EXIT
   unset STUB_DIALYZER_OUT STUB_DIALYZER_EXIT STUB_ALL_OUT STUB_ALL_EXIT
   unset STUB_DIALYZE_OUT STUB_DIALYZE_EXIT STUB_MAKE_HAS_XREF STUB_SLEEP
+  unset STUB_FAIL_DIR BUILD_STUB_CWD
   : > "$BUILD_STUB_LOG"
   ED="$ERL_ZEN_CACHE/s1/edited"
   mkdir -p "$ERL_ZEN_CACHE/s1"
@@ -311,6 +312,113 @@ test_missing_tool_not_blocking() {
   hook
   assert_eq 0 "$_rc" "exit"
   assert_contains "$_out" "not found" "note"
+}
+
+test_umbrella_builds_from_outermost_root() {
+  setup
+  mkdir -p "$T/umb/apps/web/src"
+  : > "$T/umb/rebar.config"
+  : > "$T/umb/apps/web/rebar.config"
+  edit "$T/umb/apps/web/src/h.erl"
+  export BUILD_STUB_CWD="$T/cwd"
+  hook
+  assert_eq 0 "$_rc" "exit"
+  assert_eq "$T/umb" "$(head -n 1 "$T/cwd")" "cwd is umbrella root"
+  assert_eq "" "$(cat "$ED")" "edited cleared"
+}
+
+test_umbrella_finding_matches_relative_to_outer_root() {
+  setup
+  mkdir -p "$T/umb/apps/web/src"
+  : > "$T/umb/rebar.config"
+  : > "$T/umb/apps/web/rebar.config"
+  edit "$T/umb/apps/web/src/h.erl"
+  export STUB_COMPILE_EXIT=1
+  export STUB_COMPILE_OUT="$(out c "apps/web/src/h.erl:2:1: boom")"
+  hook
+  assert_eq 2 "$_rc" "exit"
+  assert_contains "$_err" "in $T/umb:" "outer root"
+}
+
+test_tool_crash_keeps_edits_and_does_not_block() {
+  setup
+  edit "$T/proj/src/a.erl"
+  export STUB_COMPILE_EXIT=127
+  export STUB_COMPILE_OUT="$(out c "escript: exception error: boom")"
+  hook
+  assert_eq 0 "$_rc" "exit"
+  assert_contains "$_out" "rebar3 crashed in $T/proj" "note"
+  assert_contains "$_out" "escript: exception error: boom" "last lines"
+  assert_contains "$(cat "$ED")" "a.erl" "edited kept"
+}
+
+test_missing_tool_clears_edits() {
+  setup
+  edit "$T/proj/src/a.erl"
+  export PATH="/usr/bin:/bin"
+  hook
+  assert_eq 0 "$_rc" "exit"
+  assert_contains "$_out" "not found" "note"
+  assert_eq "" "$(cat "$ED")" "edited cleared"
+}
+
+test_counter_missing_or_corrupt_counts_from_zero() {
+  setup
+  edit "$T/proj/src/a.erl"
+  export STUB_COMPILE_EXIT=1
+  export STUB_COMPILE_OUT="$(out c "src/a.erl:3:1: boom")"
+  hook true
+  assert_eq 2 "$_rc" "missing counter blocks"
+  echo x > "$ERL_ZEN_CACHE/s1/stop-count"
+  hook true
+  assert_eq 2 "$_rc" "corrupt counter blocks"
+  assert_eq 1 "$(cat "$ERL_ZEN_CACHE/s1/stop-count")" "counted as 1"
+  hook true
+  hook true
+  hook true
+  assert_eq 0 "$_rc" "cap still trips"
+  assert_contains "$_out" "gave up" "message"
+}
+
+test_unwritable_counter_never_blocks() {
+  setup
+  edit "$T/proj/src/a.erl"
+  export STUB_COMPILE_EXIT=1
+  export STUB_COMPILE_OUT="$(out c "src/a.erl:3:1: boom")"
+  mkdir "$ERL_ZEN_CACHE/s1/stop-count"
+  hook true
+  assert_eq 0 "$_rc" "exit"
+}
+
+test_one_root_passes_one_fails() {
+  setup
+  mkdir -p "$T/p2/src"
+  : > "$T/p2/rebar.config"
+  edit "$T/proj/src/a.erl" "$T/p2/src/b.erl"
+  export STUB_FAIL_DIR="$T/p2"
+  export STUB_COMPILE_EXIT=1
+  export STUB_COMPILE_OUT="$(out c "src/b.erl:3:1: boom")"
+  hook
+  assert_eq 2 "$_rc" "exit"
+  assert_contains "$_err" "in $T/p2:" "failing root"
+  assert_not_contains "$_err" "in $T/proj:" "passing root silent"
+  assert_not_contains "$(cat "$ED")" "a.erl" "passing entries cleared"
+  assert_contains "$(cat "$ED")" "b.erl" "failing entries kept"
+}
+
+test_notes_join_blocking_report() {
+  setup
+  mkdir -p "$T/mk/src"
+  mk_erlangmk "$T/mk"
+  edit "$T/proj/src/a.erl" "$T/mk/src/b.erl"
+  export STUB_COMPILE_EXIT=127
+  export STUB_COMPILE_OUT="$(out c "escript: boom")"
+  export STUB_ALL_EXIT=1
+  export STUB_ALL_OUT="$(out m "src/b.erl:3:1: boom")"
+  hook
+  assert_eq 2 "$_rc" "exit"
+  assert_contains "$_err" "src/b.erl:3" "finding"
+  assert_contains "$_err" "rebar3 crashed in $T/proj" "note in stderr"
 }
 
 run_tests

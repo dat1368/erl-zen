@@ -4,8 +4,11 @@
 #   STUB_<S>_OUT   file whose contents are printed (STUB_ALL_OUT, STUB_XREF_OUT, STUB_DIALYZE_OUT)
 #   STUB_<S>_EXIT  exit code (default 0)
 # `make -n xref` only exits with STUB_MAKE_HAS_XREF (default 0).
+# BUILD_STUB_CWD=<file> appends the cwd of each call; STUB_FAIL_DIR=<dir> makes
+# the exit code apply only when the cwd is <dir> (other dirs exit 0)
 # STUB_SLEEP=<s>   sleep first
 [ -n "${BUILD_STUB_LOG:-}" ] && printf '%s\n' "$*" >> "$BUILD_STUB_LOG"
+[ -n "${BUILD_STUB_CWD:-}" ] && pwd >> "$BUILD_STUB_CWD"
 [ -n "${STUB_SLEEP:-}" ] && sleep "$STUB_SLEEP"
 if [ "$1" = "-n" ]; then
   exit "${STUB_MAKE_HAS_XREF:-0}"
@@ -16,5 +19,6 @@ case "${1:-all}" in
   dialyze) out="${STUB_DIALYZE_OUT:-}"; code="${STUB_DIALYZE_EXIT:-0}" ;;
   *) exit 0 ;;
 esac
+[ -n "${STUB_FAIL_DIR:-}" ] && [ "$PWD" != "$STUB_FAIL_DIR" ] && { out=""; code=0; }
 [ -n "$out" ] && cat "$out"
 exit "$code"

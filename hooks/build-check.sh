@@ -38,13 +38,35 @@ count=0
 [ "$active" = true ] && [ -f "$cache/stop-count" ] && count="$(cat "$cache/stop-count" 2>/dev/null)"
 case "$count" in ''|*[!0-9]*) count=0 ;; esac
 count=$((count + 1))
-printf '%s\n' "$count" > "$cache/stop-count"
+printf '%s\n' "$count" > "$cache/stop-count" 2>/dev/null || exit 0
 if [ "$count" -gt 3 ]; then
   system_message "erl-zen: build check gave up after 3 attempts"
   exit 0
 fi
 
 secs="${ERL_ZEN_BUILD_TIMEOUT:-120}"
+
+# build_root <file>: outermost dir (up to the git toplevel) holding a
+# rebar.config or erlang.mk, so an umbrella app builds from the umbrella root;
+# project_root when there is none. A .git directly under deps/ is a
+# dependency's own, not the toplevel.
+build_root() {
+  local file="$1" d outer="" parent
+  case "$file" in /*) ;; *) file="$PWD/$file" ;; esac
+  d="${file%/*}"
+  [ -n "$d" ] || d="/"
+  while :; do
+    { [ -e "$d/rebar.config" ] || [ -e "$d/erlang.mk" ]; } && outer="$d"
+    if [ -e "$d/.git" ]; then
+      parent="${d%/*}"
+      [ "${parent##*/}" = deps ] || break
+    fi
+    [ "$d" = "/" ] && break
+    d="${d%/*}"
+    [ -n "$d" ] || d="/"
+  done
+  if [ -n "$outer" ]; then printf '%s' "$outer"; else project_root "$file"; fi
+}
 
 # limit_lines <file>: first 20 lines, then "and K more".
 limit_lines() {
@@ -99,14 +121,18 @@ run_step() {
 }
 
 # check_root <root>: appends to $tmp.report on findings. Returns 0 clean,
-# 1 findings, 2 timeout, 3 tool missing.
+# 1 findings, 2 timeout, 3 tool missing, 4 tool crashed (exit 127).
 check_root() {
   local root="$1" tool step rc f rel base plt
   tool="$(build_tool "$root")"
+  case "$tool" in
+    rebar3) command -v rebar3 >/dev/null 2>&1 || return 3 ;;
+    erlang.mk) command -v make >/dev/null 2>&1 || return 3 ;;
+  esac
   : > "$tmp.rels"
   : > "$tmp.toks"
   while IFS= read -r f; do
-    [ "$(project_root "$f")" = "$root" ] || continue
+    [ "$(build_root "$f")" = "$root" ] || continue
     rel="${f#"$root"/}"
     printf '%s\n' "$rel" >> "$tmp.rels"
     printf '%s\n' "$rel" >> "$tmp.toks"
@@ -122,7 +148,11 @@ check_root() {
     run_step "$root" "$@"
     rc=$?
     [ "$rc" = 124 ] && return 2
-    [ "$rc" = 127 ] && return 3
+    if [ "$rc" = 127 ]; then
+      printf '%s crashed in %s:\n' "$1" "$root" > "$tmp.crash"
+      tail -n 20 "$tmp.out" >> "$tmp.crash"
+      return 4
+    fi
     if [ "$mode" = compile ]; then
       if [ "$rc" != 0 ]; then
         compile_filter fail "$tmp.rels" "$tmp.out" > "$tmp.find"
@@ -175,7 +205,7 @@ check_root() {
 
 roots=""
 while IFS= read -r f; do
-  r="$(project_root "$f")"
+  r="$(build_root "$f")"
   printf '%s\n' "$roots" | grep -Fxq -- "$r" || roots="$roots$r"$'\n'
 done < "$tmp.files"
 
@@ -191,10 +221,11 @@ while IFS= read -r root; do
   check_root "$root"
   case $? in
     0) printf '%s\n' "$root" >> "$tmp.done" ;;
-    2) notes="$notes erl-zen: build check timed out in $root after ${secs}s; skipping." ;;
+    2) notes="$notes$(printf 'erl-zen: build check timed out in %s after %ss; skipping.\n' "$root" "$secs")"$'\n' ;;
     3)
       printf '%s\n' "$root" >> "$tmp.done"
-      notes="$notes erl-zen: build tool not found for $root; skipping." ;;
+      notes="$notes$(printf 'erl-zen: build tool not found for %s; skipping.\n' "$root")"$'\n' ;;
+    4) notes="$notes$(printf 'erl-zen: '; cat "$tmp.crash")"$'\n' ;;
   esac
 done <<EOF2
 $roots
@@ -204,14 +235,14 @@ EOF2
 : > "$tmp.keep"
 while IFS= read -r f || [ -n "$f" ]; do
   [ -n "$f" ] || continue
-  grep -Fxq -- "$(project_root "$f")" "$tmp.done" || printf '%s\n' "$f" >> "$tmp.keep"
+  grep -Fxq -- "$(build_root "$f")" "$tmp.done" || printf '%s\n' "$f" >> "$tmp.keep"
 done < "$edited"
 cat "$tmp.keep" > "$edited"
 
 if [ -s "$tmp.report" ]; then
-  { cat "$tmp.report"; echo "Fix these before finishing."; } >&2
+  { cat "$tmp.report"; [ -n "$notes" ] && printf '%s' "$notes"; echo "Fix these before finishing."; } >&2
   exit 2
 fi
 [ -s "$edited" ] || printf '0\n' > "$cache/stop-count"
-[ -n "$notes" ] && system_message "${notes# }"
+[ -n "$notes" ] && system_message "${notes%$'\n'}"
 exit 0
