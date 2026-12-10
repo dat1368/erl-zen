@@ -27,12 +27,14 @@ GOOD:
 -export([start_link/0, inc/0]).
 -export([init/1, handle_call/3, handle_cast/2]).
 
+-spec start_link() -> gen_server:start_ret().
 start_link() -> gen_server:start_link({local, ?MODULE}, ?MODULE, 0, []).
+-spec inc() -> pos_integer().
 inc() -> gen_server:call(?MODULE, inc, 5000).
 
 init(N) -> {ok, N}.
 handle_call(inc, _From, N) -> {reply, N + 1, N + 1}.
-handle_cast(_Msg, N) -> {noreply, N}.
+handle_cast(Msg, N) -> {stop, {unexpected_cast, Msg}, N}.
 ```
 
 ### OTP-02 Supervise every long-lived process
@@ -157,9 +159,9 @@ session_child() ->
       shutdown => infinity}.
 ```
 
-### OTP-07 Start dynamic children under a `simple_one_for_one` supervisor
-- **Rule:** For children created at runtime from one template (connections, sessions, jobs), use a `simple_one_for_one` supervisor with a `temporary` template and call `supervisor:start_child(Sup, ExtraArgs)`. Do not invent child ids or spawn them unsupervised.
-- **Why:** The template is declared once and the supervisor tracks every instance without unique ids. Building atom ids from runtime data leaks atoms, which are never garbage collected.
+### OTP-07 Start dynamic children under a supervisor
+- **Rule:** Start children created at runtime with `supervisor:start_child`, never with bare `spawn`. For many identical, anonymous children (connections, jobs) use a `simple_one_for_one` supervisor with a `temporary` or `transient` template and call `start_child(Sup, ExtraArgs)`. When you must find, restart or delete a child by id, use `one_for_one` and pass a full child spec with a term id such as `{session, UserId}`.
+- **Why:** A spawned process outside the tree is never restarted or shut down with the application. The supervisor also gives you the list of live children and a bounded shutdown.
 - **Source:** [Supervisor Behaviour](https://www.erlang.org/doc/system/sup_princ.html) (simple_one_for_one supervisors)
 - **Min OTP:** 25
 - **Elvis:** not lintable
@@ -167,8 +169,7 @@ session_child() ->
 BAD:
 ```erlang
 start_conn(Socket) ->
-    Id = list_to_atom("conn_" ++ integer_to_list(erlang:unique_integer([positive]))),
-    supervisor:start_child(conn_sup, #{id => Id, start => {conn, start_link, [Socket]}}).
+    spawn(fun() -> conn:run(Socket) end).
 ```
 
 GOOD:
@@ -176,12 +177,11 @@ GOOD:
 -behaviour(supervisor).
 -export([start_conn/1, init/1]).
 
+-spec start_conn(gen_tcp:socket()) -> supervisor:startchild_ret().
 start_conn(Socket) -> supervisor:start_child(?MODULE, [Socket]).
 
 init([]) ->
-    Child = #{id => conn,
-              start => {conn, start_link, []},
-              restart => temporary},
+    Child = #{id => conn, start => {conn, start_link, []}, restart => temporary},
     {ok, {#{strategy => simple_one_for_one}, [Child]}}.
 ```
 
@@ -206,7 +206,7 @@ enqueue(Jobs) ->
 
 ### OTP-09 Give every `call` an explicit timeout
 - **Rule:** Pass a timeout to `gen_server:call/3` and `gen_statem:call/3` chosen for that operation. Do not rely on the 5000 ms of the two-argument forms.
-- **Why:** The default is rarely derived from how long the server needs, and writing the value forces the decision. On timeout the caller exits with `timeout`. From OTP 24 a late reply is dropped instead of landing in the caller's mailbox.
+- **Why:** The default is rarely derived from how long the server needs, and writing the value forces the decision. On timeout the caller exits with `{timeout, _}`, but the server still works through the request, and from OTP 24 its late reply is dropped.
 - **Source:** [gen_server](https://www.erlang.org/doc/apps/stdlib/gen_server.html) (call/3)
 - **Min OTP:** 25
 - **Elvis:** `no_common_caveats_call`
@@ -224,8 +224,8 @@ lookup(Key) ->
 ```
 
 ### OTP-10 Do not block in `handle_call`; defer the reply with `gen_server:reply/2`
-- **Rule:** When a request needs slow work, return `{noreply, State}` and let a helper process answer with `gen_server:reply(From, Reply)`. Keep the server loop free for other requests.
-- **Why:** The server handles one message at a time, so slow work in `handle_call` stalls every other caller and trips their timeouts. `reply/2` may be called from any process.
+- **Rule:** When a request needs slow work, return `{noreply, State}` and let a monitored helper answer with `gen_server:reply(From, Reply)`. Cap the number of helpers, or use a supervised worker pool, and handle the helper's `'DOWN'`.
+- **Why:** The server handles one message at a time, so slow work in `handle_call` stalls every other caller. A helper per request without a cap trades that for overload, and an unmonitored one leaves the caller waiting if it crashes.
 - **Source:** [gen_server](https://www.erlang.org/doc/apps/stdlib/gen_server.html) (Module:handle_call/3, reply/2)
 - **Min OTP:** 25
 - **Elvis:** not lintable
@@ -242,18 +242,21 @@ run_query(Q) ->
 
 GOOD:
 ```erlang
-handle_call({query, Q}, From, State) ->
-    _Helper = spawn_link(fun() -> gen_server:reply(From, run_query(Q)) end),
-    {noreply, State}.
+handle_call({query, Q}, From, #{jobs := Jobs} = State) when map_size(Jobs) < 50 ->
+    {_, Ref} = spawn_monitor(fun() -> gen_server:reply(From, lists:sort(Q)) end),
+    {noreply, State#{jobs := Jobs#{Ref => From}}};
+handle_call({query, _Q}, _From, State) ->
+    {reply, {error, busy}, State}.
 
-run_query(Q) ->
-    timer:sleep(2000), %% stands in for slow work
-    {ok, Q}.
+handle_info({'DOWN', Ref, process, _, Why}, #{jobs := Jobs} = State) ->
+    {From, Rest} = maps:take(Ref, Jobs),
+    Why =:= normal orelse gen_server:reply(From, {error, Why}),
+    {noreply, State#{jobs := Rest}}.
 ```
 
 ### OTP-11 End `handle_info` with a catch-all clause that logs
 - **Rule:** When you define `handle_info/2`, finish it with a clause that logs the unexpected message and returns `{noreply, State}`.
-- **Why:** Without a catch-all, one stray message (a late reply, a monitor `'DOWN'`, an `'EXIT'` once you trap exits) raises `function_clause` and kills the server. Only the default `handle_info/2`, used when you define none, logs and drops unknown messages.
+- **Why:** Without a catch-all, one stray message (a monitor `'DOWN'`, a raw `Pid ! Msg` from a non-OTP caller, an `'EXIT'` once you trap exits) raises `function_clause` and kills the server. Only the default `handle_info/2`, used when you define none, logs and drops unknown messages.
 - **Source:** [gen_server](https://www.erlang.org/doc/apps/stdlib/gen_server.html) (Module:handle_info/2)
 - **Min OTP:** 25
 - **Elvis:** not lintable
@@ -277,7 +280,7 @@ handle_info(Info, State) ->
 
 ### OTP-12 `terminate/2` needs `trap_exit`; do not rely on it for critical cleanup
 - **Rule:** If `terminate/2` must run when the supervisor stops the server, call `process_flag(trap_exit, true)` in `init/1`. Treat `terminate/2` as best effort and persist data that must not be lost when it changes, not at shutdown.
-- **Why:** `terminate/2` runs on a `{stop, ...}` return, on a crash in a callback, and on an exit signal from the parent when the process traps exits (with an integer `shutdown`, not `brutal_kill`). It never runs on `kill`, on `brutal_kill`, or when the node dies.
+- **Why:** `terminate/2` runs on a `{stop, ...}` return, on a crash in a callback, and on an exit signal from the parent when the process traps exits (any `shutdown` except `brutal_kill`, `infinity` included). It never runs on `kill`, on `brutal_kill`, or when the node dies. Once you trap exits, exits of other linked processes arrive as `'EXIT'` messages in `handle_info/2`.
 - **Source:** [gen_server](https://www.erlang.org/doc/apps/stdlib/gen_server.html) (Module:terminate/2)
 - **Min OTP:** 25
 - **Elvis:** not lintable
@@ -310,7 +313,7 @@ flush(_Buf) -> ok.
 
 ### OTP-13 Keep `init/1` fast; do heavy work in `handle_continue`
 - **Rule:** Do only cheap setup and validation in `init/1`. Return `{ok, State, {continue, Step}}` and do the slow loading in `handle_continue/2`.
-- **Why:** `start_link` does not return until `init/1` does, and a supervisor starts its children one after another, so slow init delays everything after it. `handle_continue/2` runs before the server reads any message, so callers never see a half-loaded state.
+- **Why:** `start_link` does not return until `init/1` does, and a supervisor starts its children one after another, so slow init delays everything after it. The trade-off is that a failure in `handle_continue/2` happens after `start_link` returned `{ok, Pid}`, so it shows as a crash and restart instead of a failed start, and calls sent meanwhile wait until loading is done.
 - **Source:** [gen_server](https://www.erlang.org/doc/apps/stdlib/gen_server.html) (Module:init/1, Module:handle_continue/2)
 - **Min OTP:** 25
 - **Elvis:** not lintable
@@ -333,7 +336,7 @@ handle_continue(load, #{path := Path} = State) ->
 ```
 
 ### OTP-14 Keep server state small and bounded
-- **Rule:** Keep in the state only what the callbacks need on every message. Cap collections that grow with traffic, and move bulk or shared data to ETS or a database.
+- **Rule:** Keep in the state only what the callbacks need on every message. Cap anything that grows with traffic (a `queue` works for capped history) and move bulk or shared data to ETS or a database. For idle servers see EFF-17.
 - **Why:** The state is copied by garbage collection and appears in crash reports and `sys:get_state/1`. An unbounded list in a long-lived process is a slow memory leak.
 - **Source:** [Efficiency Guide](https://www.erlang.org/doc/system/eff_guide_processes.html) (Processes)
 - **Min OTP:** 25
@@ -347,13 +350,15 @@ handle_cast({event, Ev}, #{history := History} = State) ->
 
 GOOD:
 ```erlang
-handle_cast({event, Ev}, #{recent := Recent} = State) ->
-    {noreply, State#{recent := lists:sublist([Ev | Recent], 100)}}.
+handle_cast({event, Ev}, #{recent := Q, size := N} = State) when N >= 100 ->
+    {noreply, State#{recent := queue:in(Ev, queue:drop(Q))}};
+handle_cast({event, Ev}, #{recent := Q, size := N} = State) ->
+    {noreply, State#{recent := queue:in(Ev, Q), size := N + 1}}.
 ```
 
 ### OTP-15 Implement `code_change/3` when the state shape changes
-- **Rule:** If you ship hot code upgrades and a release changes the shape of a server's state, add a `code_change/3` clause that converts the old state to the new one. If you always restart instead, you do not need it.
-- **Why:** During an upgrade the running process keeps its old state term, and the new code's callbacks crash on it. `code_change(OldVsn, State, Extra)` is the hook that converts it, and `OldVsn` is `{down, Vsn}` on a downgrade.
+- **Rule:** If you ship hot code upgrades and a release changes the shape of a server's state, add `code_change/3` clauses that convert the old state to the new one and back. It is called for an appup `{update, Module, {advanced, Extra}}` instruction; if you always restart instead, you do not need it.
+- **Why:** During an upgrade the running process keeps its old state term, and the new code's callbacks crash on it. `OldVsn` is `{down, Vsn}` on a downgrade, so that direction needs its own clause.
 - **Source:** [gen_server](https://www.erlang.org/doc/apps/stdlib/gen_server.html) (Module:code_change/3)
 - **Min OTP:** 25
 - **Elvis:** not lintable
@@ -371,15 +376,17 @@ GOOD:
 ```erlang
 -record(state, {count = 0, limit = 100}).
 
+%% Upgrade from v1, whose state was {state, Count}.
 code_change(_OldVsn, {state, Count}, _Extra) ->
     {ok, #state{count = Count}};
-code_change(_OldVsn, #state{} = State, _Extra) ->
-    {ok, State}.
+%% Downgrade back to v1.
+code_change({down, _Vsn}, #state{count = Count}, _Extra) ->
+    {ok, {state, Count}}.
 ```
 
-### OTP-16 Keep `application:start/2` minimal
-- **Rule:** `start/2` only starts the top supervisor and returns `{ok, Pid}`. Put every process, table and setup step in the supervision tree.
-- **Why:** Anything started or created in `start/2` outside the tree is unsupervised and has no defined start order. The callback is meant to build the tree and nothing else.
+### OTP-16 Keep the application callback `start/2` minimal
+- **Rule:** `Module:start/2` starts the top supervisor and returns `{ok, Pid}`. Keep any other work to light setup (a config check, a logger handler) and put processes and tables in the supervision tree.
+- **Why:** A process or table started in `start/2` outside the tree is unsupervised and has no defined start order. The callback is meant to build the tree.
 - **Source:** [Applications](https://www.erlang.org/doc/system/applications.html) (Callback Module)
 - **Min OTP:** 25
 - **Elvis:** not lintable
@@ -399,14 +406,16 @@ GOOD:
 -behaviour(application).
 -export([start/2, stop/1]).
 
-start(_Type, _Args) -> my_app_sup:start_link().
+-spec start(application:start_type(), []) -> {ok, pid()}.
+start(_Type, []) -> my_app_sup:start_link().
 
-stop(_State) -> ok.
+-spec stop([]) -> ok.
+stop([]) -> ok.
 ```
 
 ### OTP-17 Use `pg` for process groups
-- **Rule:** To track a set of processes (subscribers, a worker pool) use `pg`: start a scope in your supervision tree, then `pg:join/2`, `pg:leave/2` and `pg:get_members/1`. Do not keep pid lists in a server's state.
-- **Why:** `pg` removes members when they terminate, so a list from `get_members/1` has no pids of processes that already exited. A hand-kept list needs monitors to stay correct. The groups work across connected nodes.
+- **Rule:** To track a set of processes (subscribers, a worker pool) use `pg`: start a named scope in your supervision tree, then `pg:join/3`, `pg:leave/3` and `pg:get_members/2` with that scope. Senders must tolerate a dead pid in the list. A pid map you monitor yourself is fine when you need per-subscriber data.
+- **Why:** `pg` removes a member shortly after it exits, asynchronously, and groups span connected nodes with eventual consistency. A hand-kept list without monitors holds dead pids forever. A named scope also avoids the default `pg` scope that Kernel can start.
 - **Source:** [pg](https://www.erlang.org/doc/apps/kernel/pg.html) (pg)
 - **Min OTP:** 25
 - **Elvis:** not lintable
@@ -420,17 +429,18 @@ handle_call({subscribe, Pid}, _From, #{subs := Subs} = State) ->
 
 GOOD:
 ```erlang
-pg_child() -> #{id => pg, start => {pg, start_link, []}}.
+pg_child() ->
+    #{id => my_scope, start => {pg, start_link, [my_scope]}}.
 
-subscribe(Topic) -> ok = pg:join(Topic, self()).
+subscribe(Topic) -> pg:join(my_scope, Topic, self()).
 
 publish(Topic, Msg) ->
-    lists:foreach(fun(Pid) -> Pid ! Msg end, pg:get_members(Topic)).
+    lists:foreach(fun(Pid) -> Pid ! Msg end, pg:get_members(my_scope, Topic)).
 ```
 
 ### OTP-18 Give an ETS table a stable owner and set an `heir`
 - **Rule:** Create a shared table in a small process that does little else, started before the processes that use it. Set `{heir, Pid, HeirData}` when losing the table on a crash would hurt.
-- **Why:** The table is deleted when its owner terminates unless an heir is set, so a table owned by a busy worker disappears with that worker. The heir receives an `'ETS-TRANSFER'` message with `HeirData`. The `{heir, Pid}` form sends none.
+- **Why:** The table is deleted when its owner terminates unless an heir is set (`{heir, none}` is the default). The heir must be a local process, and it receives an `'ETS-TRANSFER'` message carrying `HeirData`.
 - **Source:** [ets](https://www.erlang.org/doc/apps/stdlib/ets.html) (new/2, heir option)
 - **Min OTP:** 25
 - **Elvis:** not lintable
@@ -477,7 +487,7 @@ init([]) ->
 
 ### OTP-20 Register local names only for singletons
 - **Rule:** Use `{local, Name}` only for a process of which exactly one runs per node. For many instances, start the process without a name and keep its pid, or track it in a `pg` group.
-- **Why:** A local name is a global slot that makes a second start fail, and names built from runtime data create atoms that are never collected.
+- **Why:** A local name is a node-wide slot that makes a second start fail, and names built from runtime data create atoms that are never collected.
 - **Source:** [gen_server](https://www.erlang.org/doc/apps/stdlib/gen_server.html) (start_link/4)
 - **Min OTP:** 25
 - **Elvis:** not lintable

@@ -633,7 +633,7 @@ BAD:
 ```erlang
 %% In a caller module
 lookup(Key) ->
-    gen_server:call(cache, {lookup, Key}).
+    gen_server:call(cache, {lookup, Key}, 5000).
 ```
 
 GOOD:
@@ -642,7 +642,7 @@ GOOD:
 
 -spec lookup(atom()) -> {ok, binary()} | {error, not_found}.
 lookup(Key) ->
-    gen_server:call(?MODULE, {lookup, Key}).
+    gen_server:call(?MODULE, {lookup, Key}, 5000).
 ```
 
 ### STY-25 Make messages atoms or tagged tuples

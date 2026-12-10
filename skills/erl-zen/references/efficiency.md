@@ -50,6 +50,7 @@ rev(L) -> rev(L, []).
 rev([H | T], Acc) -> rev(T, [H | Acc]);
 rev([], Acc) -> Acc.
 ```
+
 ### EFF-03 Build binaries by appending in a loop, or as iolists
 - **Rule:** Grow a binary with `<<Acc/binary, New/binary>>`, with the accumulator first, or collect parts in an iolist and convert once at the end. Do not prepend the accumulator to new data in a loop.
 - **Why:** The runtime grows the most recent append result in place, so appending to it is cheap. Appending to an older version, or prepending, copies the whole binary. Sending the accumulator, storing it in ETS or matching on it also forces the next append to copy (matching shrinks it).
@@ -73,6 +74,7 @@ join([P | T], Acc) -> join(T, <<Acc/binary, P/binary>>).
 
 join_io(Parts) -> iolist_to_binary(Parts).
 ```
+
 ### EFF-04 Match binaries in function heads and keep the match context
 - **Rule:** Walk a binary with `<<H, T/binary>>` patterns in function heads and recurse on `T`. Do not slice it with `binary:part/3` or `split_binary/2` at each step, and avoid returning or sharing the binary in the middle of the match.
 - **Why:** Recursive head matching reuses a single match context. Slicing allocates a sub binary per step, and using the binary as a value mid-match makes the compiler create one. Compile with `+bin_opt_info` temporarily to see where reuse was lost.
@@ -94,6 +96,7 @@ GOOD:
 count(<<>>, N) -> N;
 count(<<_, Rest/binary>>, N) -> count(Rest, N + 1).
 ```
+
 ### EFF-05 Avoid needless binary-to-list conversions
 - **Rule:** Process a binary by matching on it. Do not turn it into a list with `binary_to_list/1` just to iterate and then convert back.
 - **Why:** The list needs a cell for each byte, while binary matching walks the original data through one match context.
@@ -185,6 +188,7 @@ unique([], _Seen, Acc) -> lists:reverse(Acc);
 unique([H | T], Seen, Acc) when is_map_key(H, Seen) -> unique(T, Seen, Acc);
 unique([H | T], Seen, Acc) -> unique(T, Seen#{H => true}, [H | Acc]).
 ```
+
 ### EFF-09 Avoid `lists:flatten/1`
 - **Rule:** Do not call `lists:flatten/1` to join a list of lists; use `lists:append/1`. Do not flatten before handing data to a port or to `list_to_binary/1`; build a deep list instead, such as `[String, 0]` for a terminated string.
 - **Why:** `lists:flatten/1` builds a whole new list and costs more than `++`. Ports and the list-to-binary BIFs accept deep lists as they are.
@@ -265,6 +269,7 @@ GOOD:
 run_all(Mod, Fun, Items) ->
     [Mod:Fun(Item) || Item <- Items].
 ```
+
 ### EFF-13 ETS: use `select` with a match spec, not `tab2list` and a filter
 - **Rule:** Fetch a subset of an ETS table with `ets:select/2` and a match specification, or with `ets:lookup/2` when the key is known. Do not call `ets:tab2list/1` and filter in Erlang.
 - **Why:** `ets:tab2list/1` copies every object into the calling process before you discard most of them. `select` copies only the matches, but it still scans the whole table unless the key is bound, so design lookups around the key.
@@ -284,6 +289,7 @@ GOOD:
 older_than(Tab, Min) ->
     ets:select(Tab, [{{'$1', '$2'}, [{'>', '$2', Min}], ['$1']}]).
 ```
+
 ### EFF-14 ETS: set `read_concurrency` and `write_concurrency` for shared tables
 - **Rule:** For a table shared by many processes, set `{read_concurrency, true}` when reads far outnumber writes, and `{write_concurrency, auto}` when many processes write. Leave both off for tables used by one process or with a few interleaved reads and writes. If you read `ets:info(Tab, size)` or `memory` often, such as for cache eviction, add `{decentralized_counters, false}`.
 - **Why:** The defaults lock the whole table for every write. `read_concurrency` makes reads cheaper but switching between reads and writes costlier, and `auto` adapts to contention. `auto` also turns on decentralized counters, which make `size` and `memory` lookups much slower.
@@ -306,6 +312,7 @@ new_cache() ->
                     {write_concurrency, auto},
                     {decentralized_counters, false}]).
 ```
+
 ### EFF-15 Mnesia: add indexes; use dirty operations only when consistency allows
 - **Rule:** For lookups on a non-key field, add an index with `mnesia:add_table_index/2` and use `mnesia:index_read/3`. Use `mnesia:dirty_*` calls only when you accept giving up transaction isolation, for example for a single-writer table.
 - **Why:** Matching on a non-key field scans the table, while an index trades memory for direct access. Dirty operations skip transaction locking and give no consistency guarantee under parallel updates.
@@ -360,6 +367,7 @@ report(State) ->
 
 handle(_Info) -> ok.
 ```
+
 ### EFF-17 Keep process state small; hibernate processes that go idle
 - **Rule:** Keep long-lived process state lean. Put read-mostly data such as config or lookup tables in `persistent_term`, never data that changes often. Hibernate a process after a burst when it will then sit idle, by returning `hibernate` or with the `{hibernate_after, Ms}` start option.
 - **Why:** Hibernation runs a full-sweep garbage collection and shrinks the heap to the live data, and the heap grows again after wake-up, so do not hibernate busy processes. Updating or erasing an existing `persistent_term` key triggers a global scan that can collect every process holding the old value.
@@ -382,6 +390,7 @@ handle_cast({job_done, _Id}, State) ->
 start_link() ->
     gen_server:start_link(?MODULE, [], [{hibernate_after, 30000}]).
 ```
+
 ### EFF-18 NIFs: work longer than 1 ms must use a dirty scheduler, yield or be chunked
 - **Rule:** Keep each NIF call under about 1 ms. For longer jobs, split the work into bounded calls from Erlang, make the NIF yield (`enif_consume_timeslice`, `enif_schedule_nif`), or declare it dirty (flag set on the C side). Treat a NIF as a last resort.
 - **Why:** A NIF blocks its normal scheduler for the whole call and hurts the responsiveness of the VM. Chunked, yielding and dirty NIFs keep the normal schedulers free.
@@ -416,6 +425,7 @@ crc(Big) -> crc(Big, 0).
 crc(<<Chunk:65536/binary, Rest/binary>>, Crc) -> crc(Rest, crc_update(Crc, Chunk));
 crc(Last, Crc) -> crc_update(Crc, Last).
 ```
+
 ### EFF-19 Atoms are never collected: no `list_to_atom/1` on external input
 - **Rule:** Never convert input from outside the node into an atom with `list_to_atom/1` or `binary_to_atom/1,2`. Match the allowed values explicitly, or use `list_to_existing_atom/1` or `binary_to_existing_atom/2` when the atoms are already loaded.
 - **Why:** Atoms are not garbage-collected, and the node crashes when the atom table is full, which is 1,048,576 entries by default. Unchecked input turns that into a denial-of-service hole.
@@ -463,6 +473,7 @@ handle_all(Requests, Max) ->
 
 handle(_Request) -> ok.
 ```
+
 ### EFF-21 Measure first: `tprof`, `eprof`/`fprof`, `timer:tc`
 - **Rule:** Profile a realistic workload before optimizing. Use `tprof` to find hot functions (its `call_time` type gives time per function like `eprof`), `fprof` when you need a detailed call graph, and `timer:tc/1` only for comparing repeated runs of a candidate change.
 - **Why:** Guesses about bottlenecks are often wrong, and tuning code that is not hot only makes it harder to read. `tprof` can measure call counts, call time or memory per call.
@@ -488,6 +499,7 @@ profile_run(Inputs) ->
 
 work(Input) -> Input.
 ```
+
 ### EFF-22 Keep text as binaries; use `string` and `unicode`
 - **Rule:** Keep text as UTF-8 binaries and work on it with the `string` and `unicode` modules. Do not convert to a character list and use the obsolete Latin-1 list functions such as `string:to_upper/1`.
 - **Why:** A binary stores text compactly, and the `string` functions take binaries or lists and return the same kind. They handle full Unicode and grapheme clusters; the old functions do not.
