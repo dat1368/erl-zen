@@ -252,11 +252,13 @@ GOOD:
 ```erlang
 -export([retry/2]).
 
--spec retry(fun(() -> Result), pos_integer()) -> Result.
+-spec retry(fun(() -> {ok, Value} | {error, Reason}), pos_integer()) ->
+    {ok, Value} | {error, Reason}.
 retry(Fun, 1) -> Fun();
 retry(Fun, Times) ->
-    try Fun()
-    catch error:_ -> retry(Fun, Times - 1)
+    case Fun() of
+        {ok, _} = Ok -> Ok;
+        {error, _} -> retry(Fun, Times - 1)
     end.
 ```
 
@@ -437,7 +439,7 @@ lookup(Key, Map) ->
 
 ### STY-16 Do not make dynamic calls on unvalidated input
 - **Rule:** Never turn external input into a module, function or atom name and then call it. Map the input to a fixed set of known targets, or use `binary_to_existing_atom/2` against a whitelist, and reject anything else.
-- **Why:** Calling arbitrary modules lets outside data pick the code that runs, and `binary_to_atom/2` on input can exhaust the atom table. A module variable passed in by trusted code, such as a callback module, is a normal OTP pattern.
+- **Why:** Calling arbitrary modules lets outside data pick the code that runs, and `binary_to_atom/2` on input can exhaust the atom table. A module variable passed in by trusted code, such as a callback module, is a normal OTP pattern, but the rule will still flag that `Mod:f()`, so accept or suppress the finding deliberately.
 - **Source:** [Erlang Guidelines](https://github.com/inaka/erlang_guidelines) (Avoid dynamic calls)
 - **Min OTP:** 25
 - **Elvis:** `no_invalid_dynamic_calls`
@@ -744,12 +746,13 @@ GOOD:
 ```erlang
 -include_lib("kernel/include/logger.hrl").
 
+%% Final handler: logs the failure and returns a value the caller does not log again.
 handle(#{id := Id} = Req) ->
     case process(Req) of
         {ok, Result} -> Result;
         {error, Reason} ->
             ?LOG_ERROR(#{what => request_failed, id => Id, reason => Reason}),
-            {error, failed}
+            skipped
     end.
 
 process(_Req) -> {ok, done}.
