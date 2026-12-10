@@ -100,4 +100,126 @@ test_skill_md_line_limit() {
   assert_contains "$_out" "under 150 lines" "message"
 }
 
+
+# mk_entry <file> <id> <source-line> <elvis-line> <bad-fence-open> <bad-body> [extra]
+# Writes a complete STY entry; the BAD/GOOD blocks use the given fence/body.
+mk_entry() {
+  {
+    printf '### %s T\n- **Rule:** r\n- **Why:** w\n%s\n- **Min OTP:** 25\n%s\n\n' "$2" "$3" "$4"
+    printf 'BAD:\n%s\n%s\n```\n\nGOOD:\n```erlang\ng(X) -> X.\n```\n' "$5" "$6"
+  } >"$1"
+}
+OKSRC='- **Source:** [E](https://www.erlang.org/doc/) (x)'
+
+test_missing_file_fails() {
+  run_check "$_tmp/does_not_exist.md"
+  assert_eq 1 "$_rc" "exit"
+  assert_contains "$_out" "does_not_exist.md: file not found" "message"
+}
+
+test_nocompile_bad_cannot_hide_elvis_rule() {
+  mk_entry "$_tmp/n.md" STY-01 "$OKSRC" '- **Elvis:** `no_catch_expressions`' '```erlang' '%% nocompile
+f(X) -> catch X.'
+  run_check "$_tmp/n.md"
+  assert_eq 1 "$_rc" "exit"
+  assert_contains "$_out" "no checkable BAD block" "bad"
+  assert_contains "$_out" "nocompile is not allowed" "nocompile"
+}
+
+test_text_fenced_bad_cannot_hide_elvis_rule() {
+  mk_entry "$_tmp/x.md" STY-01 "$OKSRC" '- **Elvis:** `no_catch_expressions`' '```text' 'f(X) -> catch X.'
+  run_check "$_tmp/x.md"
+  assert_eq 1 "$_rc" "exit"
+  assert_contains "$_out" "no checkable BAD block" "bad"
+}
+
+test_elvis_field_after_blocks_is_still_checked() {
+  command -v elvis >/dev/null 2>&1 || return 0
+  {
+    printf '### STY-01 T\n- **Rule:** r\n- **Why:** w\n%s\n- **Min OTP:** 25\n\n' "$OKSRC"
+    printf 'BAD:\n```erlang\nf(X) -> X.\n```\n\nGOOD:\n```erlang\ng(X) -> X.\n```\n\n- **Elvis:** `no_catch_expressions`\n'
+  } >"$_tmp/late.md"
+  run_check "$_tmp/late.md"
+  assert_eq 1 "$_rc" "exit"
+  assert_contains "$_out" "no_catch_expressions not reported on BAD" "late Elvis field applied"
+}
+
+test_second_bad_fence_is_checked_as_bad() {
+  command -v elvis >/dev/null 2>&1 || return 0
+  {
+    printf '### STY-01 T\n- **Rule:** r\n- **Why:** w\n%s\n- **Min OTP:** 25\n- **Elvis:** `no_catch_expressions`\n\n' "$OKSRC"
+    printf 'BAD:\n```erlang\nf(X) -> catch X.\n```\n```erlang\nh(X) -> catch X.\n```\n\nGOOD:\n```erlang\ng(X) -> X.\n```\n'
+  } >"$_tmp/two.md"
+  run_check "$_tmp/two.md"
+  assert_eq 0 "$_rc" "both BAD fences fine"
+  mk_entry "$_tmp/two2.md" STY-01 "$OKSRC" '- **Elvis:** `no_catch_expressions`' '```erlang' 'f(X) -> catch X.
+```
+```erlang
+h(X) -> X.'
+  run_check "$_tmp/two2.md"
+  assert_eq 0 "$_rc" "union over BAD fences satisfies the rule"
+}
+
+test_wrong_heading_level() {
+  printf '## STY-01 Entry\n' >"$_tmp/lvl.md"
+  run_check "$_tmp/lvl.md"
+  assert_eq 1 "$_rc" "exit"
+  assert_contains "$_out" "bad heading level" "message"
+}
+
+test_mapped_file_without_entries() {
+  mkdir -p "$_tmp/m"
+  printf '# Style\n\nNothing here.\n' >"$_tmp/m/style.md"
+  run_check "$_tmp/m/style.md"
+  assert_eq 1 "$_rc" "exit"
+  assert_contains "$_out" "no entries" "message"
+}
+
+test_empty_core_fields() {
+  printf '### TST-01 E\n- **Rule:**\n- **Why:**   \n- **Source:**\n' >"$_tmp/e.md"
+  run_check "$_tmp/e.md"
+  assert_eq 1 "$_rc" "exit"
+  assert_contains "$_out" "TST-01: empty Rule" "rule"
+  assert_contains "$_out" "TST-01: empty Why" "why"
+  assert_contains "$_out" "TST-01: empty Source" "source"
+}
+
+test_source_must_be_one_line() {
+  printf '### TST-01 E\n- **Rule:** r\n- **Why:** w\n- **Source:** [x](https://www.erlang.org/doc/)\n  and see https://example.com/more\n' >"$_tmp/ml.md"
+  run_check "$_tmp/ml.md"
+  assert_eq 1 "$_rc" "exit"
+  assert_contains "$_out" "TST-01: Source must be one line" "message"
+}
+
+test_url_host_parsing() {
+  mkdir -p "$_tmp/u"
+  _src() { printf '### TST-01 E\n- **Rule:** r\n- **Why:** w\n- **Source:** [x](%s)\n' "$1" >"$_tmp/u/a.md"; run_check "$_tmp/u/a.md"; }
+  _src 'https://www.erlang.org?x=1'
+  assert_eq 0 "$_rc" "query right after host"
+  _src 'https://WWW.Erlang.org/doc/'
+  assert_eq 0 "$_rc" "host is case-insensitive"
+  _src 'https://www.erlang.org.evil.com/doc/'
+  assert_eq 1 "$_rc" "lookalike host rejected"
+  _src 'https://github.com/erlang/../evil/x'
+  assert_eq 1 "$_rc" ".. rejected"
+  assert_contains "$_out" "path contains .." "message"
+  _src 'http://www.erlang.org/doc/'
+  assert_eq 1 "$_rc" "http rejected"
+}
+
+test_fence_tag_must_be_exactly_erlang() {
+  mk_entry "$_tmp/tag.md" TST-01 "$OKSRC" '- **Elvis:** not lintable' '```Erlang' 'f(X) -> X.'
+  run_check "$_tmp/tag.md"
+  assert_eq 1 "$_rc" "exit"
+  assert_contains "$_out" "fence tag must be erlang" "message"
+}
+
+test_maybe_in_comment_does_not_need_feature() {
+  [ "$(erl -noshell -eval 'io:format("~s",[erlang:system_info(otp_release)]),halt().' 2>/dev/null)" -ge 27 ] && return 0
+  mk_entry "$_tmp/mb.md" TST-01 "$OKSRC" '- **Elvis:** not lintable' '```erlang' '%% maybe later
+f(X) -> X.'
+  run_check "$_tmp/mb.md"
+  assert_eq 0 "$_rc" "comment mention of maybe compiles on OTP < 27 without the feature"
+}
+
 run_tests

@@ -34,7 +34,10 @@ manf="$tmp/manifest"
 mkdir -p "$tmp/blocks" "$tmp/beam" "$tmp/proj/src"
 
 if [ $# -gt 0 ]; then
-  files=("$@")
+  files=()
+  for f in "$@"; do
+    if [ -f "$f" ]; then files+=("$f"); else echo "$f: file not found" >>"$errf"; fi
+  done
 else
   files=()
   for f in "$skill_dir"/references/*.md; do
@@ -58,30 +61,42 @@ function allowed(host, path,   i, n, ah, ap, parts, q) {
     n = index(al[i], "/")
     if (n) { ah = substr(al[i], 1, n - 1); ap = substr(al[i], n); sub(/\/$/, "", ap) }
     else { ah = al[i]; ap = "" }
-    if (ah != host) continue
+    if (tolower(ah) != host) continue
     if (ap == "") return 1
     if (path == ap || index(path, ap "/") == 1) return 1
   }
   return 0
 }
-function check_source(val, f, where,   rest, url, s, host, path, n, found) {
+function check_source(val, f, where,   rest, url, s, host, path, n, found, i, c) {
   rest = val; found = 0
   while (match(rest, /https?:\/\/[^) >]*/)) {
     url = substr(rest, RSTART, RLENGTH); rest = substr(rest, RSTART + RLENGTH)
     found = 1
     if (url !~ /^https:/) { err(f, where, "host not allowed (https required): " url); continue }
-    s = substr(url, 9); n = index(s, "/")
-    if (n) { host = substr(s, 1, n - 1); path = substr(s, n) } else { host = s; path = "" }
+    s = substr(url, 9); n = length(s) + 1
+    for (i = 1; i <= length(s); i++) { c = substr(s, i, 1); if (c == "/" || c == "?" || c == "#") { n = i; break } }
+    host = tolower(substr(s, 1, n - 1)); path = (substr(s, n, 1) == "/") ? substr(s, n) : ""
+    if (path ~ /\.\./) { err(f, where, "host not allowed (path contains ..): " url); continue }
     if (!allowed(host, path)) err(f, where, "host not allowed: " url)
   }
   if (!found) err(f, where, "Source has no https URL")
 }
-function flush(   strict) {
+function flush(   strict, i, fld) {
   if (eid == "") return
+  nentries++
   strict = (ep in strictp)
-  if (!(("Rule") in have)) err(efile, eid, "missing Rule")
-  if (!(("Why") in have)) err(efile, eid, "missing Why")
-  if (!(("Source") in have)) err(efile, eid, "missing Source")
+  split("Rule Why Source", fld, " ")
+  for (i = 1; i <= 3; i++) {
+    if (!(fld[i] in have)) err(efile, eid, "missing " fld[i])
+    else if (have[fld[i]] == "") err(efile, eid, "empty " fld[i])
+  }
+  if (erules != "") {
+    if (!ncbad) err(efile, eid, "no checkable BAD block (Elvis names a rule: needs a compiled erlang BAD block)")
+    if (!ncgood) err(efile, eid, "no checkable GOOD block (Elvis names a rule: needs a compiled erlang GOOD block)")
+    if (nnoc) err(efile, eid, "%% nocompile is not allowed when Elvis names a rule")
+  }
+  for (i = 1; i <= nm; i++) print mbuf[i] SEP erules >> manf
+  nm = 0
   if (strict) {
     if (!(("Min OTP") in have)) err(efile, eid, "missing Min OTP")
     if (!(("Elvis") in have)) err(efile, eid, "missing Elvis")
@@ -90,10 +105,15 @@ function flush(   strict) {
   }
   eid = ""
 }
-function reset_entry() { delete have; nbad = 0; ngood = 0; erules = "" }
-function new_file() {
+function reset_entry() { delete have; nbad = 0; ngood = 0; erules = ""; ncbad = 0; ncgood = 0; nnoc = 0; nm = 0; insrc = 0 }
+function end_file() {
   flush()
   if (infence) err(pfile, "line " fstart, "unclosed code fence")
+  if (pfile != "" && expect != "" && nentries == 0) err(pfile, "line 1", "no entries")
+}
+function new_file() {
+  if (pfile != "") end_file()
+  nentries = 0
   infence = 0; label = ""; reset_entry()
   pfile = FILENAME
   n = split(FILENAME, segs, "/"); base = segs[n]; sub(/\.md$/, "", base)
@@ -115,31 +135,44 @@ FNR == 1 { new_file() }
     if (line ~ /^```[[:space:]]*$/) {
       infence = 0
       if (ftag == "erlang") {
-        if (trim(body[1]) != "%% nocompile") {
+        if (trim(body[1]) == "%% nocompile") { if (eid != "") nnoc++ }
+        else {
+          if (eid != "") { if (fkind == "BAD") ncbad++; else if (fkind == "GOOD") ncgood++ }
           nblk++
           path = blkdir "/snip_" nblk ".erl"
           print "-module(snip_" nblk ")." > path
           print "-compile([export_all, nowarn_export_all, nowarn_unused_function, nowarn_unused_vars])." >> path
           hasmaybe = 0
-          for (k = 1; k <= nbody; k++) if (body[k] ~ /(^|[^a-z_])maybe([^a-z_]|$)/) hasmaybe = 1
+          for (k = 1; k <= nbody; k++) { cl = body[k]; sub(/%.*/, "", cl); if (cl ~ /(^|[^a-z_])maybe([^a-z_]|$)/) hasmaybe = 1 }
           if (hasmaybe && otp + 0 < 27) print "-feature(maybe_expr, enable)." >> path
           for (k = 1; k <= nbody; k++) print body[k] >> path
           close(path)
-          print path SEP pfile SEP (eid != "" ? eid : "line " fstart) SEP fkind SEP erules >> manf
+          if (eid != "") mbuf[++nm] = path SEP pfile SEP eid SEP fkind
+          else print path SEP pfile SEP "line " fstart SEP "" SEP "" >> manf
         }
       }
     } else { nbody++; body[nbody] = line }
     next
   }
+  if (insrc) {
+    insrc = 0
+    if (line !~ /^[[:space:]]*$/ && line !~ /^- \*\*/ && line !~ /^#/ && line !~ /^```/ && line !~ /^(BAD|GOOD):/)
+      err(pfile, eid, "Source must be one line")
+  }
   if (line ~ /^```/) {
     infence = 1; fstart = FNR; ftag = trim(substr(line, 4)); nbody = 0; delete body
-    fkind = label; label = ""
+    fkind = label
     if (eid != "") { if (fkind == "BAD") nbad++; else if (fkind == "GOOD") ngood++ }
     else fkind = ""
+    if (tolower(substr(ftag, 1, 3)) == "erl" && ftag != "erlang") err(pfile, (eid != "" ? eid : "line " fstart), "fence tag must be erlang")
     next
   }
   if (line ~ /^BAD:[[:space:]]*$/) { label = "BAD"; next }
   if (line ~ /^GOOD:[[:space:]]*$/) { label = "GOOD"; next }
+  if (line ~ /^#+ [A-Z]+-[0-9]+/ && line !~ /^### /) {
+    err(pfile, "line " FNR, "bad heading level, expected ###")
+    next
+  }
   if (line ~ /^### /) {
     flush(); reset_entry(); label = ""
     if (line !~ /^### [A-Z]+-[0-9][0-9] [^ ]/) {
@@ -155,8 +188,8 @@ FNR == 1 { new_file() }
   if (eid != "" && line ~ /^- \*\*[A-Za-z ]+:\*\*/) {
     s = substr(line, 5); n = index(s, ":**")
     name = substr(s, 1, n - 1); val = trim(substr(s, n + 3))
-    have[name] = 1
-    if (name == "Source") check_source(val, pfile, eid)
+    have[name] = val
+    if (name == "Source") { insrc = 1; if (val != "") check_source(val, pfile, eid) }
     else if (name == "Min OTP") {
       if (val !~ /^[0-9]+$/ || val + 0 < 25) err(pfile, eid, "Min OTP must be a number >= 25")
     } else if (name == "Elvis") {
@@ -166,8 +199,8 @@ FNR == 1 { new_file() }
     }
   }
 }
-END { flush(); if (infence) err(pfile, "line " fstart, "unclosed code fence") }
-' "${files[@]}"
+END { end_file() }
+' "${files[@]}" || echo "check_references: internal error while parsing" >>"$errf"
 fi
 
 # --- compile and elvis -------------------------------------------------------
