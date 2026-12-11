@@ -68,4 +68,18 @@ test_readme_rule_index_in_sync() {
   assert_eq "$(bash tests/gen_rule_index.sh 2>/dev/null)" "$block" "README rule index matches gen_rule_index.sh"
 }
 
+CI=.github/workflows/ci.yml
+test_ci_exists()        { assert_exit 0 "ci.yml exists" -- test -f "$CI"; }
+test_ci_otp_matrix()    { assert_contains "$(grep 'otp:' "$CI" 2>/dev/null)" '"27", "28"' "OTP 27 and 28"; }
+test_ci_pins_elvis() {
+  assert_contains "$(cat "$CI" 2>/dev/null)" "checkout 4aa2540" "elvis commit pinned"
+  assert_not_contains "$(cat "$CI" 2>/dev/null)" "--branch 6.0.0" "no 6.0.0 tag"
+}
+test_ci_runs_suites() {
+  local t
+  for t in run.sh integration.sh check_references.sh; do
+    assert_contains "$(cat "$CI" 2>/dev/null)" "bash tests/$t" "CI runs $t"
+  done
+}
+
 run_tests

@@ -50,7 +50,7 @@ Read only the files the task touches. Several can apply at once.
 
 ## 5. Hook findings
 
-The plugin hooks lint each edited `.erl`/`.hrl` with elvis and, when the turn ends, compile the project and run xref when configured (rebar3 `xref_checks`; erlang.mk projects are compiled only); Dialyzer only with `ERL_ZEN_DIALYZER=1` and an existing PLT; tests never run. Elvis 6.0.0 or newer is required. The repo's `elvis.config` replaces the plugin default. Set `ERL_ZEN_DISABLE_ELVIS=1` / `ERL_ZEN_DISABLE_BUILD=1` in the Claude Code process environment before starting it to turn a hook off; TL-10 lists every variable.
+The plugin hooks lint each edited `.erl`/`.hrl` with elvis and, when the turn ends, compile the project and run xref when configured (rebar3 `xref_checks`; erlang.mk projects are compiled only); Dialyzer only with `ERL_ZEN_DIALYZER=1` and an existing PLT; tests never run. The hook needs elvis built from master at or after commit 4aa2540 (inaka/elvis#617), because release 6.0.0 fails with `--output-format parsable`; see the README. The repo's `elvis.config` replaces the plugin default. Set `ERL_ZEN_DISABLE_ELVIS=1` / `ERL_ZEN_DISABLE_BUILD=1` in the Claude Code process environment before starting it to turn a hook off; TL-10 lists every variable.
 
 - Fix findings your change introduced.
 - Never add `-elvis(...)` suppression attributes and never edit `elvis.config` unless the user asks.

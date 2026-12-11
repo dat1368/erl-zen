@@ -79,6 +79,36 @@ EOF
   assert_eq 0 "$_rc" "build-check exits 0 after fix"
 }
 
+test_elvis_parsable_output_works() {
+  local d="$_base/parsable" out rc
+  mkdir -p "$d"
+  cp tests/fixtures/rebar3_app/src/demo.erl "$d/demo.erl"
+  cat >> "$d/demo.erl" <<'EOF2'
+
+nest(A, B, C) ->
+    case A of
+        1 ->
+            case B of
+                1 ->
+                    case C of
+                        1 -> ok;
+                        _ -> no
+                    end;
+                _ -> no
+            end;
+        _ -> no
+    end.
+EOF2
+  out="$(cd "$d" && elvis rock --output-format parsable --config "$ROOT/config/elvis.config" demo.erl 2>&1)"
+  rc=$?
+  if printf '%s' "$out" | grep -q badarg; then
+    _assert_fail "elvis release 6.0.0 has the --output-format parsable bug, use master >= 4aa2540"
+    return 1
+  fi
+  assert_eq 1 "$rc" "elvis exits 1 on a violation"
+  assert_exit 0 "parsable line file:LINE:rule:" -- grep -Eq '^(\./)?demo\.erl:[0-9]+:[a-z_]+:' <<<"$out"
+}
+
 test_fixture_stays_clean() {
   assert_exit 1 "no _build in the fixture" -- test -e tests/fixtures/rebar3_app/_build
 }

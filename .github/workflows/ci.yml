@@ -20,7 +20,9 @@ jobs:
           rebar3-version: "3"
       - name: Build elvis
         run: |
-          git clone --depth 1 --branch 6.0.0 https://github.com/inaka/elvis "$RUNNER_TEMP/elvis"
+          # Release 6.0.0 crashes with --output-format parsable (inaka/elvis#617).
+          git clone https://github.com/inaka/elvis "$RUNNER_TEMP/elvis"
+          git -C "$RUNNER_TEMP/elvis" checkout 4aa2540
           (cd "$RUNNER_TEMP/elvis" && rebar3 escriptize)
           echo "$RUNNER_TEMP/elvis/_build/default/bin" >> "$GITHUB_PATH"
       - name: Unit tests

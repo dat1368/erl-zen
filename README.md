@@ -56,7 +56,7 @@ Runs elvis before and after every `Edit`, `Write` or `MultiEdit` on a `.erl` or 
 - Files under `_build`, `_checkouts` and `deps` are skipped.
 - It never blocks you: a missing or crashing elvis gives a one-time note, a timeout a short note.
 
-Optional: install elvis 6.0.0 or newer (needs OTP 27 or newer) to turn this hook on. This is the install the elvis README documents:
+Optional: install elvis (needs OTP 27 or newer) to turn this hook on. Build it from the default branch, as below: release 6.0.0 fails with `--output-format parsable`, which the hook uses (fixed in inaka/elvis#617, commit 4aa2540, not yet in a release; a release newer than 6.0.0 will work).
 
 ```bash
 git clone https://github.com/inaka/elvis
@@ -150,7 +150,7 @@ Rule content covers OTP 25 and newer. `references/otp-versions.md` lists the fir
 
 - Claude Code.
 - macOS or Linux. Hooks are bash scripts; Windows is not supported.
-- Hooks need `bash` and `git`; the lint hook also needs elvis 6.0.0 or newer on `PATH` (optional).
+- Hooks need `bash` and `git`; the lint hook also needs elvis built from master (commit 4aa2540 or later, see above) on `PATH` (optional).
 - Build tools: rebar3 or erlang.mk.
 - OTP 25 or newer for the skills; OTP 27 or newer for the lint hook (elvis 6).
 

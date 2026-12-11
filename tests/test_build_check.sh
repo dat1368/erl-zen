@@ -562,7 +562,10 @@ test_one_time_budget_for_all_roots() {
   mkdir -p "$T/p2/src"
   : > "$T/p2/rebar.config"
   edit "$T/proj/src/a.erl" "$T/p2/src/b.erl"
-  export STUB_SLEEP=2 ERL_ZEN_BUILD_TIMEOUT=3
+  # The budget clock has 1-second granularity: the first root elapses 5 or 6
+  # seconds of the 8, leaving 2 or 3 (more than 0, less than the 5 it needs),
+  # so a runner up to 2 seconds slow cannot change the outcome.
+  export STUB_SLEEP=5 ERL_ZEN_BUILD_TIMEOUT=8
   hook
   assert_eq 0 "$_rc" "exit"
   assert_contains "$_out" "timed out in $T/p2" "second root gets only the rest"

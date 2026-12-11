@@ -92,7 +92,7 @@ GOOD:
 ```
 
 ### TL-05 Run elvis on a changed file by hand when the hook is not installed
-- **Rule:** From the project root, run `elvis rock --output-format plain --config <config> <file>` on each changed `.erl` or `.hrl` file. Use the repo's `elvis.config` when there is one, otherwise the plugin's `config/elvis.config` (`${CLAUDE_PLUGIN_ROOT}/config/elvis.config` when that variable is set; the default is two directories above the entry `SKILL.md`). If that file does not exist (skills-only install), use the repo's own `elvis.config`, or skip elvis and say so. Elvis 6.0.0 or newer is required. Fix what your change introduced; leave pre-existing findings alone.
+- **Rule:** From the project root, run `elvis rock --output-format plain --config <config> <file>` on each changed `.erl` or `.hrl` file. Use the repo's `elvis.config` when there is one, otherwise the plugin's `config/elvis.config` (`${CLAUDE_PLUGIN_ROOT}/config/elvis.config` when that variable is set; the default is two directories above the entry `SKILL.md`). If that file does not exist (skills-only install), use the repo's own `elvis.config`, or skip elvis and say so. The elvis hook needs elvis built from master at or after commit 4aa2540 (inaka/elvis#617); release 6.0.0 fails with `--output-format parsable`. Fix what your change introduced; leave pre-existing findings alone.
 - **Why:** The edit hook does this automatically and reports only new findings. Without it the same check is your job before you say you are done. The hook itself uses `--output-format parsable`; `plain` is the readable form for a person. Exit status 1 means findings or a failed run, so compare the findings with the file's state before your edit.
 - **Source:** [elvis_core](https://hexdocs.pm/elvis_core/) (rules and configuration)
 - **Min OTP:** 25
@@ -185,7 +185,7 @@ GOOD:
 
 ### TL-10 Know the hook environment variables
 - **Rule:** Control the erl-zen hooks only through these variables, set in the environment of the Claude Code process. Use exactly the value `1` for the switches. Report to the user which variable you would set; do not change the hooks or their config files.
-- **Why:** The hooks read these variables and nothing else, so a typo or a value other than `1` leaves the hook on. Elvis 6.0.0 or newer is needed for the elvis hook.
+- **Why:** The hooks read these variables and nothing else, so a typo or a value other than `1` leaves the hook on. The elvis hook needs elvis built from master at or after commit 4aa2540 (release 6.0.0 fails with `--output-format parsable`).
 - **Source:** [elvis_core](https://github.com/inaka/elvis_core) (command line)
 - **Min OTP:** 25
 - **Elvis:** not lintable
