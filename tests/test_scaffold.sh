@@ -61,4 +61,11 @@ test_review_refs_exist() {
   assert_eq "" "$missing" "every reference file the review mentions exists"
 }
 
+test_readme_rule_index_in_sync() {
+  local block
+  block="$(sed -n '/<!-- rule-index:start -->/,/<!-- rule-index:end -->/p' README.md 2>/dev/null | sed '1d;$d')"
+  assert_contains "$block" "| ID | Title | File |" "README has the rule index table"
+  assert_eq "$(bash tests/gen_rule_index.sh 2>/dev/null)" "$block" "README rule index matches gen_rule_index.sh"
+}
+
 run_tests

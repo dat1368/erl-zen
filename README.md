@@ -1,0 +1,284 @@
+# erl-zen
+
+erl-zen is a set of Erlang skills for Claude Code. One skill helps Claude write Erlang/OTP code, the other reviews Erlang changes. The rules are short and have IDs, thresholds and sources. Two hooks check edited files with elvis and check that the project still builds at the end of a turn.
+
+## Requirements
+
+- macOS and Linux. Hooks are bash scripts; Windows is not supported.
+- Hooks need `bash`, `git`, and the `elvis` CLI on `PATH` (elvis 6.0.0 or newer). Without elvis the elvis hook is skipped; the skill still works.
+- Build tools: rebar3 and erlang.mk.
+- OTP 25 or newer.
+- Claude Code only.
+
+## Install
+
+### As a Claude Code plugin (skills and hooks)
+
+In Claude Code:
+
+```text
+/plugin marketplace add dat1368/erl-zen
+/plugin install erl-zen@erl-zen
+```
+
+The same from a shell: `claude plugin marketplace add dat1368/erl-zen`, then `claude plugin install erl-zen@erl-zen`. Run `/reload-plugins` or start a new session afterwards.
+
+### With `npx skills add` (skills only)
+
+```bash
+npx skills add dat1368/erl-zen
+```
+
+This copies the two skills only. It does not install the hooks. To get the hooks too, clone the repository and add them to `~/.claude/settings.json` by hand. Use the plugin's `hooks/hooks.json` with `${CLAUDE_PLUGIN_ROOT}` replaced by the path of your clone:
+
+```bash
+git clone https://github.com/dat1368/erl-zen ~/erl-zen
+```
+
+```json
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          { "type": "command", "command": "\"$HOME/erl-zen/hooks/elvis-check.sh\" pre" }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          { "type": "command", "command": "\"$HOME/erl-zen/hooks/elvis-check.sh\" post" }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          { "type": "command", "command": "\"$HOME/erl-zen/hooks/build-check.sh\"", "timeout": 150 }
+        ]
+      }
+    ]
+  }
+}
+```
+
+If `~/.claude/settings.json` already has a `hooks` section, add these entries to it instead of replacing it.
+
+## Usage
+
+No command is needed. Claude loads the `erl-zen` skill by itself when you write, edit or debug Erlang/OTP code, or work on `rebar.config`, `erlang.mk` or `elvis.config`.
+
+- `/erl-zen:erl-zen` runs the skill by hand (`/erl-zen` when installed with `npx skills add`).
+- `/erl-zen:erl-zen-review [branch | commit range | PR number/URL]` reviews a diff against the rules and lists findings with rule IDs. It only reads; it never edits files or posts comments. It runs only when you call it (`/erl-zen-review` when installed with `npx skills add`).
+
+## Hooks
+
+### Elvis check on edit
+
+Runs before and after every `Edit`, `Write` or `MultiEdit` on a `.erl` or `.hrl` file. The "before" run records what elvis already reports in that file. The "after" run reports only the new violations the edit introduced, matched by rule and function, so line shifts and old findings do not count. A function that already broke a rule before the edit is not reported again for it. Claude sees the list and fixes it.
+
+- Needs elvis 6.0.0 or newer on `PATH`, or set `ERL_ZEN_ELVIS` to its path. If elvis is missing the hook is skipped silently.
+- The project's own `elvis.config` wins. It is looked up from the project root up to the git top level. Without one, the plugin's `config/elvis.config` is used.
+- Files under `_build`, `_checkouts` and `deps` are skipped.
+- A slow, crashing or unparsable elvis run never blocks you.
+
+Install elvis from source (this is the install the elvis README documents):
+
+```bash
+git clone https://github.com/inaka/elvis
+cd elvis
+rebar3 escriptize
+export PATH=${PWD}/_build/default/bin:${PATH}
+```
+
+Add the `export` line to your shell profile to keep it.
+
+### Build check at end of turn
+
+Runs when Claude finishes a turn (`Stop` only), and only if an `.erl`, `.hrl`, `.app.src` or `rebar.config` file was edited. It compiles the project and runs xref (rebar3: only when `xref_checks` is set in `rebar.config`; erlang.mk: only when an `xref` target exists). Dialyzer runs only with `ERL_ZEN_DIALYZER=1` and an existing PLT; the hook never builds a PLT. It never runs tests. Failures are reported to Claude so it can fix them; the hook blocks at most 3 times per turn, then gives up with a note. A missing build tool or a timeout never blocks.
+
+### Turning hooks off and tuning them
+
+Set these in the environment Claude Code is started with; the hooks read nothing else. The switches take exactly the value `1`.
+
+| Variable | Default | Effect |
+|---|---|---|
+| `ERL_ZEN_DISABLE_ELVIS` | unset | `1` turns the elvis hook off |
+| `ERL_ZEN_DISABLE_BUILD` | unset | `1` turns the build check off |
+| `ERL_ZEN_DIALYZER` | unset | `1` adds Dialyzer to the build check, only if a PLT exists |
+| `ERL_ZEN_ELVIS` | `elvis` | elvis executable to run |
+| `ERL_ZEN_CACHE` | `~/.cache/erl-zen` | per-session state (baselines, edited files) |
+| `ERL_ZEN_ELVIS_TIMEOUT` | `5` | seconds per elvis run, then the file is skipped |
+| `ERL_ZEN_BUILD_TIMEOUT` | `120` | seconds per build step, then the check is skipped |
+
+To turn everything off, disable the plugin from `/plugin`.
+
+## Project config overrides
+
+Project settings win over the plugin defaults: the repo's `elvis.config`, `CLAUDE.md` and `AGENTS.md`, the erlfmt config, and the style of neighbouring code. The skill does not add tools, flags or config the repository does not already use.
+
+## OTP versions
+
+Rule content covers OTP 25 and newer. `references/otp-versions.md` lists the first OTP release of each feature, so Claude only uses what the project's target OTP supports. The target is read from `minimum_otp_vsn`, `.tool-versions`, `.erlang-version` or the CI config. The tests run on OTP 27 and the latest OTP release, and the default elvis config targets the current `elvis_core`. Hook enforcement needs an elvis that runs on the host OTP; projects on an older OTP get the skill's guidance but may not get hook enforcement.
+
+## Rule index
+
+Every rule lives in `skills/erl-zen/references/`. This table is generated by `tests/gen_rule_index.sh`, and a test checks that it is up to date.
+
+<!-- rule-index:start -->
+| ID | Title | File |
+|---|---|---|
+| CON-01 | Start long-lived processes with `proc_lib` and link them to an owner | [concurrency.md](skills/erl-zen/references/concurrency.md) |
+| CON-02 | Match replies to requests with a reference or `gen_server:send_request` | [concurrency.md](skills/erl-zen/references/concurrency.md) |
+| CON-03 | Give every reply `receive` an `after` clause | [concurrency.md](skills/erl-zen/references/concurrency.md) |
+| CON-04 | Keep selective receives cheap: create the reference just before the `receive` | [concurrency.md](skills/erl-zen/references/concurrency.md) |
+| CON-05 | End a process's main receive loop with a clause for unexpected messages | [concurrency.md](skills/erl-zen/references/concurrency.md) |
+| CON-06 | Link for shared fate, monitor to observe | [concurrency.md](skills/erl-zen/references/concurrency.md) |
+| CON-07 | Trap exits only where exit signals must be handled | [concurrency.md](skills/erl-zen/references/concurrency.md) |
+| CON-08 | Register names sparingly | [concurrency.md](skills/erl-zen/references/concurrency.md) |
+| CON-09 | Do not spawn a process for every tiny computation | [concurrency.md](skills/erl-zen/references/concurrency.md) |
+| CON-10 | Use ETS for shared read-mostly state, not as a lock | [concurrency.md](skills/erl-zen/references/concurrency.md) |
+| CON-11 | Reply to an alias so a late reply cannot reach the caller | [concurrency.md](skills/erl-zen/references/concurrency.md) |
+| CON-12 | Know when a send is silently dropped | [concurrency.md](skills/erl-zen/references/concurrency.md) |
+| DBG-01 | Read the exit reason and the top of the stack trace first | [debugging.md](skills/erl-zen/references/debugging.md) |
+| DBG-02 | Open `erl_crash.dump` with `crashdump_viewer` | [debugging.md](skills/erl-zen/references/debugging.md) |
+| DBG-03 | Inspect a live node with `observer`, or `observer_cli` in a terminal | [debugging.md](skills/erl-zen/references/debugging.md) |
+| DBG-04 | Find the culprit with `recon:proc_count/2`, `recon:bin_leak/1` and `recon:info/1` | [debugging.md](skills/erl-zen/references/debugging.md) |
+| DBG-05 | Trace production with `recon_trace` and a rate limit; use `dbg` only off production | [debugging.md](skills/erl-zen/references/debugging.md) |
+| DBG-06 | Diagnose mailbox growth: find the process, then the cause | [debugging.md](skills/erl-zen/references/debugging.md) |
+| DBG-07 | Suspect refc binary leaks when memory grows and the heaps are small | [debugging.md](skills/erl-zen/references/debugging.md) |
+| DBG-08 | Check scheduler utilisation with `scheduler:utilization/1` and `msacc` | [debugging.md](skills/erl-zen/references/debugging.md) |
+| DBG-09 | Read supervisor reports to find a restart loop | [debugging.md](skills/erl-zen/references/debugging.md) |
+| DBG-10 | Never stop a remote node from a remote shell | [debugging.md](skills/erl-zen/references/debugging.md) |
+| DST-01 | Use short or long node names consistently | [distribution.md](skills/erl-zen/references/distribution.md) |
+| DST-02 | Treat the cookie as a shared password and use TLS on untrusted networks | [distribution.md](skills/erl-zen/references/distribution.md) |
+| DST-03 | Monitor nodes instead of polling them | [distribution.md](skills/erl-zen/references/distribution.md) |
+| DST-04 | Call remote nodes with `erpc` and an explicit timeout | [distribution.md](skills/erl-zen/references/distribution.md) |
+| DST-05 | Monitor remote processes and handle `noconnection` | [distribution.md](skills/erl-zen/references/distribution.md) |
+| DST-06 | Use `global` sparingly; prefer `pg` for groups | [distribution.md](skills/erl-zen/references/distribution.md) |
+| DST-07 | Design for netsplits | [distribution.md](skills/erl-zen/references/distribution.md) |
+| DST-08 | Keep distributed messages small | [distribution.md](skills/erl-zen/references/distribution.md) |
+| DST-09 | Do not send local funs between nodes with different code | [distribution.md](skills/erl-zen/references/distribution.md) |
+| DST-10 | Test node failures with `peer` | [distribution.md](skills/erl-zen/references/distribution.md) |
+| EFF-01 | Myth: body recursion is slow, tail recursion is fast | [efficiency.md](skills/erl-zen/references/efficiency.md) |
+| EFF-02 | Myth: `++` is fine with a short left operand | [efficiency.md](skills/erl-zen/references/efficiency.md) |
+| EFF-03 | Build binaries by appending in a loop, or as iolists | [efficiency.md](skills/erl-zen/references/efficiency.md) |
+| EFF-04 | Match binaries in function heads and keep the match context | [efficiency.md](skills/erl-zen/references/efficiency.md) |
+| EFF-05 | Avoid needless binary-to-list conversions | [efficiency.md](skills/erl-zen/references/efficiency.md) |
+| EFF-06 | Send and write iolists; do not flatten them first | [efficiency.md](skills/erl-zen/references/efficiency.md) |
+| EFF-07 | Maps: build in one expression, update with `:=`, keep records-like maps at 32 keys or fewer | [efficiency.md](skills/erl-zen/references/efficiency.md) |
+| EFF-08 | Accumulate and reverse; never `Acc ++ [X]` | [efficiency.md](skills/erl-zen/references/efficiency.md) |
+| EFF-09 | Avoid `lists:flatten/1` | [efficiency.md](skills/erl-zen/references/efficiency.md) |
+| EFF-10 | Use one list comprehension instead of chained `lists` calls | [efficiency.md](skills/erl-zen/references/efficiency.md) |
+| EFF-11 | `length/1` is O(n) | [efficiency.md](skills/erl-zen/references/efficiency.md) |
+| EFF-12 | Call functions directly; avoid `apply/3` with a variable argument list | [efficiency.md](skills/erl-zen/references/efficiency.md) |
+| EFF-13 | ETS: use `select` with a match spec, not `tab2list` and a filter | [efficiency.md](skills/erl-zen/references/efficiency.md) |
+| EFF-14 | ETS: set `read_concurrency` and `write_concurrency` for shared tables | [efficiency.md](skills/erl-zen/references/efficiency.md) |
+| EFF-15 | Mnesia: add indexes; use dirty operations only when consistency allows | [efficiency.md](skills/erl-zen/references/efficiency.md) |
+| EFF-16 | Message passing copies terms: send only what the receiver needs | [efficiency.md](skills/erl-zen/references/efficiency.md) |
+| EFF-17 | Keep process state small; hibernate processes that go idle | [efficiency.md](skills/erl-zen/references/efficiency.md) |
+| EFF-18 | NIFs: work longer than 1 ms must use a dirty scheduler, yield or be chunked | [efficiency.md](skills/erl-zen/references/efficiency.md) |
+| EFF-19 | Atoms are never collected: no `list_to_atom/1` on external input | [efficiency.md](skills/erl-zen/references/efficiency.md) |
+| EFF-20 | Know the system limits | [efficiency.md](skills/erl-zen/references/efficiency.md) |
+| EFF-21 | Measure first: `tprof`, `eprof`/`fprof`, `timer:tc` | [efficiency.md](skills/erl-zen/references/efficiency.md) |
+| EFF-22 | Keep text as binaries; use `string` and `unicode` | [efficiency.md](skills/erl-zen/references/efficiency.md) |
+| OTP-01 | Choose `gen_server`, `gen_statem` or a `proc_lib` special process on purpose | [otp-design.md](skills/erl-zen/references/otp-design.md) |
+| OTP-02 | Supervise every long-lived process | [otp-design.md](skills/erl-zen/references/otp-design.md) |
+| OTP-03 | Pick the supervisor strategy from how the children fail together | [otp-design.md](skills/erl-zen/references/otp-design.md) |
+| OTP-04 | Set restart intensity and period deliberately | [otp-design.md](skills/erl-zen/references/otp-design.md) |
+| OTP-05 | Choose `permanent`, `transient` or `temporary` per child | [otp-design.md](skills/erl-zen/references/otp-design.md) |
+| OTP-06 | Write child specs as maps and set `shutdown` to match cleanup time | [otp-design.md](skills/erl-zen/references/otp-design.md) |
+| OTP-07 | Start dynamic children under a supervisor | [otp-design.md](skills/erl-zen/references/otp-design.md) |
+| OTP-08 | `call` for results and back-pressure, `cast` for fire-and-forget; no call cycles | [otp-design.md](skills/erl-zen/references/otp-design.md) |
+| OTP-09 | Give every `call` an explicit timeout | [otp-design.md](skills/erl-zen/references/otp-design.md) |
+| OTP-10 | Do not block in `handle_call`; defer the reply with `gen_server:reply/2` | [otp-design.md](skills/erl-zen/references/otp-design.md) |
+| OTP-11 | End `handle_info` with a catch-all clause that logs | [otp-design.md](skills/erl-zen/references/otp-design.md) |
+| OTP-12 | `terminate/2` needs `trap_exit`; do not rely on it for critical cleanup | [otp-design.md](skills/erl-zen/references/otp-design.md) |
+| OTP-13 | Keep `init/1` fast; do heavy work in `handle_continue` | [otp-design.md](skills/erl-zen/references/otp-design.md) |
+| OTP-14 | Keep server state small and bounded | [otp-design.md](skills/erl-zen/references/otp-design.md) |
+| OTP-15 | Implement `code_change/3` when the state shape changes | [otp-design.md](skills/erl-zen/references/otp-design.md) |
+| OTP-16 | Keep the application callback `start/2` minimal | [otp-design.md](skills/erl-zen/references/otp-design.md) |
+| OTP-17 | Use `pg` for process groups | [otp-design.md](skills/erl-zen/references/otp-design.md) |
+| OTP-18 | Give an ETS table a stable owner and set an `heir` | [otp-design.md](skills/erl-zen/references/otp-design.md) |
+| OTP-19 | Order children by dependency; no circular dependencies | [otp-design.md](skills/erl-zen/references/otp-design.md) |
+| OTP-20 | Register local names only for singletons | [otp-design.md](skills/erl-zen/references/otp-design.md) |
+| VER-01 | Detect the OTP version in this order | [otp-versions.md](skills/erl-zen/references/otp-versions.md) |
+| VER-02 | `maybe`: OTP 25 with feature and runtime flag, OTP 26 feature only, OTP 27 default | [otp-versions.md](skills/erl-zen/references/otp-versions.md) |
+| VER-03 | Map comprehensions need OTP 26 | [otp-versions.md](skills/erl-zen/references/otp-versions.md) |
+| VER-04 | `-moduledoc` and `-doc` attributes need OTP 27 | [otp-versions.md](skills/erl-zen/references/otp-versions.md) |
+| VER-05 | Sigils (`~"..."`, `~s`, `~b`, `~S`, `~B`) need OTP 27 | [otp-versions.md](skills/erl-zen/references/otp-versions.md) |
+| VER-06 | Triple-quoted strings need OTP 27 | [otp-versions.md](skills/erl-zen/references/otp-versions.md) |
+| VER-07 | The `json` module needs OTP 27 | [otp-versions.md](skills/erl-zen/references/otp-versions.md) |
+| VER-08 | `tprof` needs OTP 27 (experimental there) | [otp-versions.md](skills/erl-zen/references/otp-versions.md) |
+| VER-09 | `peer` needs OTP 25 | [otp-versions.md](skills/erl-zen/references/otp-versions.md) |
+| VER-10 | `erpc` is available since OTP 23 | [otp-versions.md](skills/erl-zen/references/otp-versions.md) |
+| VER-11 | `pg` is available since OTP 23 | [otp-versions.md](skills/erl-zen/references/otp-versions.md) |
+| VER-12 | Process aliases are available since OTP 24 | [otp-versions.md](skills/erl-zen/references/otp-versions.md) |
+| VER-13 | `gen_server:send_request` is available since OTP 23, with collections since OTP 25 | [otp-versions.md](skills/erl-zen/references/otp-versions.md) |
+| VER-14 | Strict generators and zip generators need OTP 28 | [otp-versions.md](skills/erl-zen/references/otp-versions.md) |
+| STY-01 | Keep nesting to two levels | [style.md](skills/erl-zen/references/style.md) |
+| STY-02 | Prefer function heads over `case` on an argument | [style.md](skills/erl-zen/references/style.md) |
+| STY-03 | Use `maybe` for `{ok, _}` / `{error, _}` chains | [style.md](skills/erl-zen/references/style.md) |
+| STY-04 | Use `if` only for up to three guard branches | [style.md](skills/erl-zen/references/style.md) |
+| STY-05 | Keep functions to 30 lines | [style.md](skills/erl-zen/references/style.md) |
+| STY-06 | Prefer small functions over large `case` bodies | [style.md](skills/erl-zen/references/style.md) |
+| STY-07 | Put `-spec` on every exported function | [style.md](skills/erl-zen/references/style.md) |
+| STY-08 | Use precise types in exported specs | [style.md](skills/erl-zen/references/style.md) |
+| STY-09 | Give record fields types | [style.md](skills/erl-zen/references/style.md) |
+| STY-10 | Do not use `-import` | [style.md](skills/erl-zen/references/style.md) |
+| STY-11 | Do not use `export_all` outside test modules | [style.md](skills/erl-zen/references/style.md) |
+| STY-12 | Do not use `catch Expr` | [style.md](skills/erl-zen/references/style.md) |
+| STY-13 | Do not nest `try ... catch` | [style.md](skills/erl-zen/references/style.md) |
+| STY-14 | Use `throw` only inside one module | [style.md](skills/erl-zen/references/style.md) |
+| STY-15 | Return `{error, Reason}` for expected failures; let bugs crash | [style.md](skills/erl-zen/references/style.md) |
+| STY-16 | Do not make dynamic calls on unvalidated input | [style.md](skills/erl-zen/references/style.md) |
+| STY-17 | Use atoms or options instead of boolean parameters | [style.md](skills/erl-zen/references/style.md) |
+| STY-18 | Never use a `_Var` after binding it | [style.md](skills/erl-zen/references/style.md) |
+| STY-19 | Use the process dictionary only for metadata | [style.md](skills/erl-zen/references/style.md) |
+| STY-20 | Name macros in upper case and do not wrap module names | [style.md](skills/erl-zen/references/style.md) |
+| STY-21 | Keep records private to their module | [style.md](skills/erl-zen/references/style.md) |
+| STY-22 | Use maps for open data and records for fixed state | [style.md](skills/erl-zen/references/style.md) |
+| STY-23 | Follow the naming conventions | [style.md](skills/erl-zen/references/style.md) |
+| STY-24 | Wrap `gen_server:call` and `cast` in API functions | [style.md](skills/erl-zen/references/style.md) |
+| STY-25 | Make messages atoms or tagged tuples | [style.md](skills/erl-zen/references/style.md) |
+| STY-26 | Prefer higher-order functions to hand-written recursion | [style.md](skills/erl-zen/references/style.md) |
+| STY-27 | Do not use `length/1` to test for emptiness | [style.md](skills/erl-zen/references/style.md) |
+| STY-28 | Do not leave `io:format` or debug calls in production code | [style.md](skills/erl-zen/references/style.md) |
+| STY-29 | Make errors loud: log with context at the right level | [style.md](skills/erl-zen/references/style.md) |
+| TST-01 | Follow the repo's test frameworks and helpers | [testing.md](skills/erl-zen/references/testing.md) |
+| TST-02 | Use EUnit for pure functions | [testing.md](skills/erl-zen/references/testing.md) |
+| TST-03 | Start the application once in `init_per_suite`, not in every case | [testing.md](skills/erl-zen/references/testing.md) |
+| TST-04 | Write property tests for parsers and encoders when the repo uses PropEr | [testing.md](skills/erl-zen/references/testing.md) |
+| TST-05 | Make tests deterministic: wait on messages and monitors, not on `timer:sleep` | [testing.md](skills/erl-zen/references/testing.md) |
+| TST-06 | Mock only external boundaries | [testing.md](skills/erl-zen/references/testing.md) |
+| TST-07 | Test supervisor recovery by killing children | [testing.md](skills/erl-zen/references/testing.md) |
+| TST-08 | Clean up ETS tables and registered names between tests | [testing.md](skills/erl-zen/references/testing.md) |
+| TST-09 | Run the narrowest relevant suite before finishing | [testing.md](skills/erl-zen/references/testing.md) |
+| TST-10 | Treat coverage as a signal, not a target | [testing.md](skills/erl-zen/references/testing.md) |
+| TL-01 | Detect the build tool and use its commands | [tooling.md](skills/erl-zen/references/tooling.md) |
+| TL-02 | Know the recommended compile flags, and do not add them unasked | [tooling.md](skills/erl-zen/references/tooling.md) |
+| TL-03 | Run Dialyzer with the repo's flags and cache the PLT | [tooling.md](skills/erl-zen/references/tooling.md) |
+| TL-04 | Run xref and fix undefined calls | [tooling.md](skills/erl-zen/references/tooling.md) |
+| TL-05 | Run elvis on a changed file by hand when the hook is not installed | [tooling.md](skills/erl-zen/references/tooling.md) |
+| TL-06 | Use erlfmt only if the repo uses it | [tooling.md](skills/erl-zen/references/tooling.md) |
+| TL-07 | Commit lock files and pin dependencies | [tooling.md](skills/erl-zen/references/tooling.md) |
+| TL-08 | Run local checks in the order CI runs them | [tooling.md](skills/erl-zen/references/tooling.md) |
+| TL-09 | Do not add tools or configuration unasked | [tooling.md](skills/erl-zen/references/tooling.md) |
+| TL-10 | Know the hook environment variables | [tooling.md](skills/erl-zen/references/tooling.md) |
+<!-- rule-index:end -->
+
+## Prior art and license
+
+Existing Erlang skills and guides were studied for ideas and topic coverage. Text is not copied, except where the license allows it, and then with attribution in `NOTICE`.
+
+| Source | License | What erl-zen takes |
+|---|---|---|
+| [inaka/erlang_guidelines](https://github.com/inaka/erlang_guidelines) | Apache-2.0 | Style rules listed under `style.md`; many already map to elvis rules |
+| [hivellm/rulebook](https://github.com/hivellm/rulebook) | Apache-2.0 | Quality gate ideas for `tooling.md`: compile flags, Dialyzer warnings, xref, supervised processes, CI-matching check order |
+| [TheBushidoCollective/han](https://github.com/TheBushidoCollective/han) (`plugins/languages/erlang`) | FSL-1.1-ALv2 | Topic list and pitfalls only, rewritten from official docs; nothing copied |
+| `lang-erlang-dev` (via claude-skill-registry) | Unknown | Topic coverage check; nothing copied |
+
+erl-zen is licensed under the Apache License 2.0. See `LICENSE` and `NOTICE`.
