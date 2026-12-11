@@ -25,9 +25,9 @@
   <text x="414" y="232" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="30" fill="#ADB5BD">Claude Code skills and hooks for writing</text>
   <text x="414" y="272" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="30" fill="#ADB5BD">and reviewing Erlang/OTP code</text>
   <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="20" fill="#F2F4F7">
-    <rect x="414" y="300" width="132" height="38" rx="19" fill="#2D333B"/><text x="480" y="326" text-anchor="middle">OTP 25+</text>
-    <rect x="558" y="300" width="132" height="38" rx="19" fill="#2D333B"/><text x="624" y="326" text-anchor="middle">rebar3</text>
-    <rect x="702" y="300" width="132" height="38" rx="19" fill="#2D333B"/><text x="768" y="326" text-anchor="middle">elvis</text>
-    <rect x="846" y="300" width="160" height="38" rx="19" fill="#2D333B"/><text x="926" y="326" text-anchor="middle">137 rules</text>
+    <rect x="414" y="300" width="270" height="38" rx="19" fill="#2D333B"/><text x="549" y="326" text-anchor="middle">OTP 25+ · hooks 27+</text>
+    <rect x="696" y="300" width="132" height="38" rx="19" fill="#2D333B"/><text x="762" y="326" text-anchor="middle">rebar3</text>
+    <rect x="840" y="300" width="132" height="38" rx="19" fill="#2D333B"/><text x="906" y="326" text-anchor="middle">elvis</text>
+    <rect x="984" y="300" width="160" height="38" rx="19" fill="#2D333B"/><text x="1064" y="326" text-anchor="middle">137 rules</text>
   </g>
 </svg>
