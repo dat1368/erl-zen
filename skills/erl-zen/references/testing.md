@@ -27,7 +27,7 @@ test/
 
 ### TST-02 Use EUnit for pure functions
 - **Rule:** Cover pure functions (no processes, no files, no network) with EUnit: a `_test()` function per behaviour, `?assertEqual` for values, `?assertMatch` for shapes, `?assertError` or `?assertException` for crashes. Put the tests in a `<module>_tests` module under `test/` unless the repo keeps them in the module under `-ifdef(TEST)`.
-- **Why:** EUnit tests run in milliseconds with no setup. `?assertMatch` reports the actual value on a mismatch, which a bare `=` match does not do as clearly.
+- **Why:** EUnit tests run in milliseconds with no setup. The assert macros give clearer failure messages, and `?assertMatch` checks a shape (a pattern with guards) without comparing the whole value.
 - **Source:** [EUnit](https://www.erlang.org/doc/apps/eunit/chapter.html) (Assert macros, Writing simple test functions)
 - **Min OTP:** 25
 - **Elvis:** not lintable
@@ -237,7 +237,7 @@ cache_test_() ->
 ```
 
 ### TST-09 Run the narrowest relevant suite before finishing
-- **Rule:** Before saying a change is done, run the tests that cover it: one module, suite, group or case, not the whole repo and not nothing. Take the commands from the repo's docs or CI. The erl-zen hooks compile and run xref only; they never run tests.
+- **Rule:** Before saying a change is done, run the tests that cover it: one module, suite, group or case, not the whole repo and not nothing. Take the commands from the repo's docs or CI. The erl-zen hooks compile, and run xref when `xref_checks` is configured; they never run tests.
 - **Why:** A compile check cannot tell you that behaviour still holds. A narrow run finishes in seconds, so there is no reason to skip it, and a full run belongs to CI or the final gate.
 - **Source:** [Rebar3: EUnit](https://rebar3.org/docs/testing/eunit/) (Options)
 - **Min OTP:** 25

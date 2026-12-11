@@ -46,7 +46,7 @@ $ erl -eval 'crashdump_viewer:start("erl_crash.dump").'
 ```
 
 ### DBG-03 Inspect a live node with `observer`, or `observer_cli` in a terminal
-- **Rule:** To look at a running node, start `observer` (`observer:start()`) and connect it to the node from the Nodes menu; run it from a separate node so the observer does not load the system under inspection. Where there is no display, use `observer_cli` or the `recon` calls of DBG-04, if the repo already has them as dependencies.
+- **Rule:** To look at a running node, start `observer` (`observer:start()`) and connect it to the node from the Nodes menu; run it from a separate node that matches the target's naming mode (`-sname` or `-name`) and cookie, so the observer does not load the system under inspection. Where there is no display, use `observer_cli` or the `recon` calls of DBG-04, if the repo already has them as dependencies.
 - **Why:** Observer shows system load, memory, the application and supervision trees, ETS tables and processes sorted by memory or message queue, without a code change. `observer_cli` is a separate library that gives a similar view in a terminal; do not add it to a repo unasked.
 - **Source:** [Observer](https://www.erlang.org/doc/apps/observer/observer_ug.html) (Introduction, Nodes menu)
 - **Min OTP:** 25
@@ -64,7 +64,7 @@ $ erl -sname observer -hidden -run observer
 ```
 
 ### DBG-04 Find the culprit with `recon:proc_count/2`, `recon:bin_leak/1` and `recon:info/1`
-- **Rule:** When the repo has `recon`, rank processes with `recon:proc_count(Attribute, N)` for an attribute such as `memory`, `message_queue_len` or `reductions`, then look at one process with `recon:info(Pid)`. Use `recon:bin_leak(N)` for binary leaks (DBG-07). Do not add `recon` to a repo unasked.
+- **Rule:** When the repo has `recon`, rank processes with `recon:proc_count(Attribute, N)` for an attribute such as `memory`, `message_queue_len` or `reductions`, then look at one process with `recon:info(Pid)`. Use `recon:bin_leak(N)` for binary leaks (DBG-07); it garbage-collects every process on the node, so run it once, off-peak or on a node you can afford to disturb. Do not add `recon` to a repo unasked.
 - **Why:** These calls return a short, bounded answer from a live node, while `erlang:processes()` mapped over `process_info` is large and slow on a busy node. `recon:info/1` groups the data and leaves out the mailbox, so a huge queue is not copied into your shell.
 - **Source:** [recon](https://ferd.github.io/recon/recon.html) (proc_count/2, bin_leak/1, info/1)
 - **Min OTP:** 25
@@ -122,7 +122,7 @@ GOOD:
 ```
 
 ### DBG-07 Suspect refc binary leaks when memory grows and the heaps are small
-- **Rule:** If `erlang:memory(binary)` keeps growing while process heaps stay small, run `recon:bin_leak(N)` to see which processes freed the most binaries after a garbage collection. The usual fix is to copy the small part you keep with `binary:copy/1` (EFF-16) or to make the process collect, hibernate or restart when idle (EFF-17). Do not scatter `garbage_collect/0` calls as a first fix.
+- **Rule:** If `erlang:memory(binary)` keeps growing while process heaps stay small, run `recon:bin_leak(N)` once to see which processes freed the most binaries after a garbage collection. It collects every process on the node, so run it off-peak or on a node you can afford to disturb, not in a loop. The usual fix is to copy the small part you keep with `binary:copy/1` (EFF-16) or to make the process collect, hibernate or restart when idle (EFF-17). Do not scatter `garbage_collect/0` calls in the code as a fix.
 - **Why:** A binary over 64 bytes is stored off-heap and reference counted. A process that holds a sub-binary, or has not collected since it saw the binary, keeps the whole binary alive. A long-lived process that does little allocation may not collect for a long time.
 - **Source:** [Erlang in Anger](https://www.erlang-in-anger.com/) (Memory Leaks)
 - **Min OTP:** 25
@@ -132,7 +132,7 @@ BAD:
 ```console
 1> erlang:memory(binary).
 9461318656
-2> [erlang:garbage_collect(P) || P <- processes()].   % hides it for a moment, finds nothing
+2> [erlang:garbage_collect(P) || P <- processes()].   % collects everything by hand: hides the symptom, names no culprit
 ```
 
 GOOD:
@@ -153,7 +153,7 @@ GOOD:
 
 BAD:
 ```console
-1> scheduler:utilization(scheduler:sample()).     % two samples taken immediately: meaningless
+1> scheduler:utilization(scheduler:sample()).     % legal, but pointless: two samples taken back to back
 ```
 
 GOOD:

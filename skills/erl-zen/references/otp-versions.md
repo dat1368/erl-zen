@@ -112,7 +112,7 @@ profile(Fun) -> tprof:profile(Fun, #{type => call_time}).
 
 ### VER-09 `peer` needs OTP 25
 - **Rule:** Start test nodes with `peer:start_link/1` (OTP 25 and later). Do not use `slave` or `ct_slave`. See DST-10 for a test that kills a peer.
-- **Why:** `peer` is the supported replacement and exists from OTP 25, which is this skill's floor. `slave` is deprecated.
+- **Why:** `peer` is the supported replacement and exists from OTP 25, which is this skill's floor. `slave` is deprecated. The origin node must itself be distributed (`-sname`/`-name`, or `net_kernel:start/2`), otherwise `peer:start_link/1` fails with `not_alive`; DST-10 shows a complete test.
 - **Source:** [peer](https://www.erlang.org/doc/apps/stdlib/peer.html) (start_link/1)
 - **Min OTP:** 25
 
@@ -125,7 +125,7 @@ with_peer(Fun) ->
 
 ### VER-10 `erpc` is available since OTP 23
 - **Rule:** Use `erpc:call/5` and `erpc:cast/4` instead of `rpc` for new code; every release this skill supports has them. See DST-04 for the timeout and error handling.
-- **Why:** `erpc` raises real errors instead of returning `{badrpc, _}` terms, which are easy to mix up with normal results. Only ordinary Erlang nodes support it; a map as the timeout argument of `call` and `multicall` needs OTP 28.
+- **Why:** `erpc` raises real errors instead of returning `{badrpc, _}` terms, which are easy to mix up with normal results. The target node must run OTP 23 or later; a map as the timeout argument of `call` and `multicall` needs OTP 28.
 - **Source:** [erpc](https://www.erlang.org/doc/apps/kernel/erpc.html) (call/5, cast/4)
 - **Min OTP:** 25
 
@@ -136,7 +136,7 @@ remote_time(Node) -> erpc:call(Node, erlang, system_time, [second], 5000).
 
 ### VER-11 `pg` is available since OTP 23
 - **Rule:** Use `pg` for process groups; it exists on every release this skill supports. See OTP-17 for the usage. Do not use `pg2`.
-- **Why:** `pg` was added in OTP 23 as the replacement for `pg2`, which has been removed. The `pg` module of older releases (before OTP 17) was a different, experimental module.
+- **Why:** `pg` was added in OTP 23 as the replacement for `pg2`, which has been removed.
 - **Source:** [pg](https://www.erlang.org/doc/apps/kernel/pg.html) (pg)
 - **Min OTP:** 25
 
@@ -147,7 +147,7 @@ subscribe(Scope, Group) -> pg:join(Scope, Group, self()).
 
 ### VER-12 Process aliases are available since OTP 24
 - **Rule:** Use `alias/1` (or the `{alias, _}` option of `monitor/3`) for hand-written request and reply protocols, so a reply that comes in after a timeout is dropped before it reaches the mailbox. Prefer `gen_server:call/3` or `send_request` when you talk to a `gen_server` (CON-02).
-- **Why:** An alias is a reference that works as a receiver address. After `unalias/1`, or with the `reply` option once a reply was received, messages sent to it are dropped, so a late reply cannot pile up in the mailbox.
+- **Why:** An alias is a reference that works as a receiver address. After `unalias/1`, or with the `reply` option once a reply was received, messages sent to it are dropped, so a late reply cannot pile up in the mailbox. A reply can still arrive just before `unalias/1` runs, so flush it with a zero-timeout `receive` as in the example.
 - **Source:** [erlang:alias/1](https://www.erlang.org/doc/apps/erts/erlang.html#alias/1) (alias/1)
 - **Min OTP:** 25
 
@@ -157,7 +157,10 @@ ask(Pid, Req, Timeout) ->
     Alias = alias([reply]),
     Pid ! {request, Alias, Req},
     receive {reply, Alias, Res} -> {ok, Res}
-    after Timeout -> unalias(Alias), {error, timeout}
+    after Timeout ->
+        unalias(Alias),
+        receive {reply, Alias, _Late} -> ok after 0 -> ok end,
+        {error, timeout}
     end.
 ```
 

@@ -52,14 +52,15 @@ GOOD:
 
 ### TL-03 Run Dialyzer with the repo's flags and cache the PLT
 - **Rule:** Run Dialyzer with the repo's own configuration (`{dialyzer, [...]}` in `rebar.config`, `DIALYZER_OPTS` in a Makefile). If it has none, the plain `rebar3 dialyzer` or `make dialyze` is enough. Warning flags you can suggest are `unmatched_returns` and `error_handling`; `underspecs` is noisy. The first run builds a PLT and takes minutes: let it finish, and keep the PLT between runs and in the CI cache.
-- **Why:** A PLT holds the analysis of OTP and the dependencies, so it is built once and extended afterwards. Dialyzer reports only what the PLT and the flags allow, so different flags give different results. rebar3 keeps a base PLT per OTP release in `~/.cache/rebar3` by default and a project PLT under `_build`; erlang.mk writes a `.<project>.plt` file in the project directory.
+- **Why:** A PLT holds the analysis of OTP and the dependencies, so it is built once and extended afterwards. Dialyzer reports only what the PLT and the flags allow, so different flags give different results. rebar3 keeps a base PLT per OTP release in `~/.cache/rebar3` by default and a project PLT under `_build`; erlang.mk writes a PLT file in the project directory (the hook looks for `.<dirname>.plt`; the guide names it after `$(PROJECT)`).
 - **Source:** [dialyzer](https://www.erlang.org/doc/apps/dialyzer/dialyzer.html) (Warning options, PLT)
 - **Min OTP:** 25
 - **Elvis:** not lintable
 
 BAD:
 ```text
-%% flags copied from another project, PLT rebuilt on every CI run
+%% noisy flags copied from another project, and a CI job that wipes _build
+%% and the base PLT, so the PLT is rebuilt on every run
 {dialyzer, [{warnings, [underspecs, unmatched_returns, extra_return, missing_return]}]}.
 ```
 
@@ -91,7 +92,7 @@ GOOD:
 ```
 
 ### TL-05 Run elvis on a changed file by hand when the hook is not installed
-- **Rule:** From the project root, run `elvis rock --output-format plain --config <config> <file>` on each changed `.erl` or `.hrl` file. Use the repo's `elvis.config` when there is one, otherwise the plugin default `config/elvis.config`. Elvis 6.0.0 or newer is required. Fix what your change introduced; leave pre-existing findings alone.
+- **Rule:** From the project root, run `elvis rock --output-format plain --config <config> <file>` on each changed `.erl` or `.hrl` file. Use the repo's `elvis.config` when there is one, otherwise the plugin default `${CLAUDE_PLUGIN_ROOT}/config/elvis.config`. Elvis 6.0.0 or newer is required. Fix what your change introduced; leave pre-existing findings alone.
 - **Why:** The edit hook does this automatically and reports only new findings. Without it the same check is your job before you say you are done. The hook itself uses `--output-format parsable`; `plain` is the readable form for a person. Exit status 1 means findings or a failed run, so compare the findings with the file's state before your edit.
 - **Source:** [elvis_core](https://hexdocs.pm/elvis_core/) (rules and configuration)
 - **Min OTP:** 25
@@ -116,7 +117,8 @@ elvis rock --output-format plain --config elvis.config src/shop_cart.erl
 
 BAD:
 ```bash
-rebar3 fmt          # unasked, in a repo that never used erlfmt
+# adds the erlfmt plugin and rewrites files, unasked, in a repo that never used erlfmt
+rebar3 fmt -w
 ```
 
 GOOD:
