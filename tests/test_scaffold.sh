@@ -36,17 +36,29 @@ test_skill_ids_exist() {
 }
 
 REVIEW=skills/erl-zen-review/SKILL.md
+# helper: print rule IDs in $1 that have no "### ID " heading in the references
+ids_missing() {
+  local id
+  for id in $(grep -oE "\b[A-Z]{2,3}-[0-9]{2}\b" "$1" 2>/dev/null | sort -u); do
+    grep -q "^### $id " "$REFS"/*.md || printf ' %s' "$id"
+  done
+}
+review_frontmatter() { sed -n '2,/^---$/p' "$REVIEW" 2>/dev/null; }
 test_review_exists()      { assert_exit 0 "review SKILL.md exists" -- test -f "$REVIEW"; }
-test_review_manual_only() { assert_exit 0 "review is manual-only" -- grep -qx 'disable-model-invocation: true' "$REVIEW"; }
+test_review_manual_only() { assert_contains "$(review_frontmatter)" "disable-model-invocation: true" "manual-only in frontmatter"; }
+test_review_name()        { assert_contains "$(review_frontmatter)" "name: erl-zen-review" "name in frontmatter"; }
+test_review_arg_hint()    { assert_contains "$(review_frontmatter)" "argument-hint:" "argument-hint in frontmatter"; }
 test_review_under_150()   { assert_exit 0 "review SKILL.md < 150 lines" -- test "$(wc -l < "$REVIEW" 2>/dev/null || echo 999)" -lt 150; }
 test_review_ids_exist() {
-  local id missing="" n=0
-  for id in $(grep -oE "\b[A-Z]{2,3}-[0-9]{2}\b" "$REVIEW" 2>/dev/null | sort -u); do
-    n=$((n + 1))
-    grep -q "^### $id " "$REFS"/*.md || missing="$missing $id"
+  assert_eq "" "$(ids_missing "$REVIEW")" "every review rule ID exists"
+  assert_exit 0 "review mentions rule IDs" -- grep -qE "\b[A-Z]{2,3}-[0-9]{2}\b" "$REVIEW"
+}
+test_review_refs_exist() {
+  local r missing=""
+  for r in $(grep -o "references/[a-z-]*\.md" "$REVIEW" 2>/dev/null | sort -u); do
+    [ -f "skills/erl-zen/$r" ] || missing="$missing $r"
   done
-  assert_eq "" "$missing" "every review rule ID exists"
-  [ "$n" -gt 0 ] || assert_eq "some" "none" "review mentions rule IDs"
+  assert_eq "" "$missing" "every reference file the review mentions exists"
 }
 
 run_tests
