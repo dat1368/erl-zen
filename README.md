@@ -2,19 +2,9 @@
 
 # erl-zen
 
-erl-zen is a set of Erlang skills for Claude Code. One skill helps Claude write Erlang/OTP code, the other reviews Erlang changes. The rules are short and have IDs, thresholds and sources. Two hooks check edited files with elvis and check that the project still builds at the end of a turn.
-
-## Requirements
-
-- macOS and Linux. Hooks are bash scripts; Windows is not supported.
-- Hooks need `bash`, `git`, and the `elvis` CLI on `PATH` (elvis 6.0.0 or newer; elvis 6 needs OTP 27 or newer). Without elvis the elvis hook is skipped (with a one-time note); the skill still works.
-- Build tools: rebar3 and erlang.mk.
-- OTP 25 or newer for the skills; OTP 27 or newer for the hooks (elvis 6).
-- Claude Code only.
+Claude Code skills for writing and reviewing Erlang/OTP code. The rules are short, with IDs, thresholds and sources. Two hooks lint each edit with elvis and check that the project still builds at the end of a turn.
 
 ## Install
-
-### As a Claude Code plugin (skills and hooks)
 
 In Claude Code:
 
@@ -23,15 +13,72 @@ In Claude Code:
 /plugin install erl-zen@erl-zen
 ```
 
-The same from a shell: `claude plugin marketplace add dat1368/erl-zen`, then `claude plugin install erl-zen@erl-zen`. Run `/reload-plugins` or start a new session afterwards.
+That's it. Run `/reload-plugins` or start a new session. From a shell: `claude plugin marketplace add dat1368/erl-zen`, then `claude plugin install erl-zen@erl-zen`.
 
-### With `npx skills add` (skills only)
+Optional: install elvis to turn on the lint hook (see [Hooks](#hooks)). Without it, the skills and the build check still work.
+
+## Usage
+
+No command is needed. Claude loads the `erl-zen` skill by itself when you write, edit or debug Erlang/OTP code, or work on `rebar.config`, `erlang.mk` or `elvis.config`.
+
+- `/erl-zen:erl-zen-review [branch | commit range | PR number/URL]`: reviews a diff and lists findings with rule IDs. Read-only: it never edits files or posts comments. It runs only when you call it.
+- `/erl-zen:erl-zen`: runs the main skill by hand. Rarely needed.
+
+Plugin commands are named `plugin:skill`. The plugin and its main skill are both called `erl-zen`, hence `/erl-zen:erl-zen`.
+
+## Hooks
+
+### Lint on edit (elvis)
+
+Runs elvis before and after every `Edit`, `Write` or `MultiEdit` on a `.erl` or `.hrl` file, and reports only what the edit added. Findings are compared by rule and function, not line number, so moved lines do not count. The same finding (file, rule, function) is reported at most twice per session. Claude sees the list and fixes it.
+
+- The project's own `elvis.config` wins. It is looked up from the project root up to the git top level; without one, the plugin's `config/elvis.config` is used.
+- Files under `_build`, `_checkouts` and `deps` are skipped.
+- It never blocks you: a missing or crashing elvis gives a one-time note, a timeout a short note.
+
+Optional: install elvis 6.0.0 or newer (needs OTP 27 or newer) to turn this hook on. This is the install the elvis README documents:
+
+```bash
+git clone https://github.com/inaka/elvis
+cd elvis
+rebar3 escriptize
+export PATH=${PWD}/_build/default/bin:${PATH}   # add to your shell profile
+```
+
+Or point `ERL_ZEN_ELVIS` at the binary.
+
+### Build check at end of turn
+
+Runs when Claude finishes a turn (`Stop`), only if an `.erl`, `.hrl`, `.app.src` or `rebar.config` file was edited.
+
+- Compiles the project. For rebar3, also runs xref when `xref_checks` is set. erlang.mk projects are compiled only (`make xref` would fetch a tool).
+- Dialyzer runs only with `ERL_ZEN_DIALYZER=1` and an existing PLT; the hook never builds one. It never runs tests.
+- Errors with a `file:line` go back to Claude to fix, at most 3 times per turn. After that, or when the failure has no `file:line` (deps, network, config), it only leaves a note.
+- One 120 s budget (`ERL_ZEN_BUILD_TIMEOUT`) covers the whole check; steps left when it runs out are skipped with a note. A missing build tool or a timeout never blocks.
+
+### Settings
+
+Set these in the environment Claude Code is started with. Switches take exactly `1`.
+
+| Variable | Default | Effect |
+|---|---|---|
+| `ERL_ZEN_DISABLE_ELVIS` | unset | `1` turns the elvis hook off |
+| `ERL_ZEN_DISABLE_BUILD` | unset | `1` turns the build check off |
+| `ERL_ZEN_DIALYZER` | unset | `1` adds Dialyzer to the build check, only if a PLT exists |
+| `ERL_ZEN_ELVIS` | `elvis` | elvis executable to run |
+| `ERL_ZEN_CACHE` | `~/.cache/erl-zen` | per-session state (baselines, edited files) |
+| `ERL_ZEN_ELVIS_TIMEOUT` | `5` | seconds per elvis run, then the file is skipped |
+| `ERL_ZEN_BUILD_TIMEOUT` | `120` | seconds for the whole build check, then the remaining steps are skipped |
+
+To turn everything off, disable the plugin in `/plugin`.
+
+## Other install: skills only (`npx skills add`)
 
 ```bash
 npx skills add dat1368/erl-zen
 ```
 
-This copies the two skills only. It does not install the hooks. To get the hooks too, clone the repository and add them to `~/.claude/settings.json` by hand. Use the plugin's `hooks/hooks.json` with `${CLAUDE_PLUGIN_ROOT}` replaced by the path of your clone:
+This copies the two skills only; commands are then `/erl-zen` and `/erl-zen-review`. To add the hooks, clone the repo and add them to `~/.claude/settings.json`, using the clone path in place of `${CLAUDE_PLUGIN_ROOT}`:
 
 ```bash
 git clone https://github.com/dat1368/erl-zen ~/erl-zen
@@ -67,57 +114,9 @@ git clone https://github.com/dat1368/erl-zen ~/erl-zen
 }
 ```
 
-If `~/.claude/settings.json` already has a `hooks` section, add these entries to it instead of replacing it.
+If `~/.claude/settings.json` already has a `hooks` section, add these entries to it.
 
-## Usage
-
-No command is needed. Claude loads the `erl-zen` skill by itself when you write, edit or debug Erlang/OTP code, or work on `rebar.config`, `erlang.mk` or `elvis.config`.
-
-- `/erl-zen:erl-zen` runs the skill by hand (`/erl-zen` when installed with `npx skills add`).
-- `/erl-zen:erl-zen-review [branch | commit range | PR number/URL]` reviews a diff against the rules and lists findings with rule IDs. It only reads; it never edits files or posts comments. It runs only when you call it (`/erl-zen-review` when installed with `npx skills add`).
-- Headless use (`claude -p`) of the review skill with `--plugin-dir <plugin dir>` also needs `--add-dir <plugin dir>`, so it can read the references.
-
-## Hooks
-
-### Elvis check on edit
-
-Runs before and after every `Edit`, `Write` or `MultiEdit` on a `.erl` or `.hrl` file. The "before" run records what elvis already reports in that file. The "after" run compares by rule and function, not by line number, so line shifts do not count. Only violations beyond the pre-edit count for that rule and function are reported. The same finding (file, rule, function) is reported at most twice per session. Claude sees the list and fixes it.
-
-- Needs elvis 6.0.0 or newer on `PATH`, or set `ERL_ZEN_ELVIS` to its path. If elvis is missing the hook is skipped with a one-time note.
-- The project's own `elvis.config` wins. It is looked up from the project root up to the git top level. Without one, the plugin's `config/elvis.config` is used.
-- Files under `_build`, `_checkouts` and `deps` are skipped.
-- A slow, crashing or unparsable elvis run never blocks you. A crash gives a one-time note; a timeout gives a short note each time.
-
-Install elvis from source (this is the install the elvis README documents):
-
-```bash
-git clone https://github.com/inaka/elvis
-cd elvis
-rebar3 escriptize
-export PATH=${PWD}/_build/default/bin:${PATH}
-```
-
-Add the `export` line to your shell profile to keep it.
-
-### Build check at end of turn
-
-Runs when Claude finishes a turn (`Stop` only), and only if an `.erl`, `.hrl`, `.app.src` or `rebar.config` file was edited. It compiles the project and, for rebar3, runs xref when `xref_checks` is set in `rebar.config`. erlang.mk projects are compiled only (`make xref` would fetch a tool, and the hook never fetches). Dialyzer runs only with `ERL_ZEN_DIALYZER=1` and an existing PLT; the hook never builds a PLT. It never runs tests. Failures with a `file:line` are reported to Claude so it can fix them. The hook blocks at most 3 times per turn; after that, or when the failure has no `file:line` (deps, network, config), it only leaves a note. One 120 s budget (`ERL_ZEN_BUILD_TIMEOUT`) covers the whole check; steps left when it runs out are skipped with a note. A missing build tool or a timeout never blocks.
-
-### Turning hooks off and tuning them
-
-Set these in the environment Claude Code is started with; the hooks read nothing else. The switches take exactly the value `1`.
-
-| Variable | Default | Effect |
-|---|---|---|
-| `ERL_ZEN_DISABLE_ELVIS` | unset | `1` turns the elvis hook off |
-| `ERL_ZEN_DISABLE_BUILD` | unset | `1` turns the build check off |
-| `ERL_ZEN_DIALYZER` | unset | `1` adds Dialyzer to the build check, only if a PLT exists |
-| `ERL_ZEN_ELVIS` | `elvis` | elvis executable to run |
-| `ERL_ZEN_CACHE` | `~/.cache/erl-zen` | per-session state (baselines, edited files) |
-| `ERL_ZEN_ELVIS_TIMEOUT` | `5` | seconds per elvis run, then the file is skipped |
-| `ERL_ZEN_BUILD_TIMEOUT` | `120` | seconds for the whole build check, then the remaining steps are skipped |
-
-To turn everything off, disable the plugin from `/plugin`.
+Headless runs (`claude -p --plugin-dir <dir>`) of the review skill also need `--add-dir <dir>` so it can read the references.
 
 ## Project config overrides
 
@@ -126,6 +125,14 @@ Project settings win over the plugin defaults: the repo's `elvis.config`, `CLAUD
 ## OTP versions
 
 Rule content covers OTP 25 and newer. `references/otp-versions.md` lists the first OTP release of each feature, so Claude only uses what the project's target OTP supports. The target is read from `minimum_otp_vsn`, `.tool-versions`, `.erlang-version` or the CI config. Tested locally with OTP 27 and 28. The default elvis config targets the current `elvis_core`. Hook enforcement needs OTP 27 or newer on the host (elvis 6); the skill's guidance covers OTP 25 and newer.
+
+## Requirements
+
+- Claude Code.
+- macOS or Linux. Hooks are bash scripts; Windows is not supported.
+- Hooks need `bash` and `git`; the lint hook also needs elvis 6.0.0 or newer on `PATH` (optional).
+- Build tools: rebar3 or erlang.mk.
+- OTP 25 or newer for the skills; OTP 27 or newer for the lint hook (elvis 6).
 
 ## Rule index
 
