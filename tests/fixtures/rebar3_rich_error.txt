@@ -1,0 +1,10 @@
+[0;32m===> Verifying dependencies...
+[0m[0;32m===> Analyzing applications...
+[0m[0;32m===> Compiling demo
+[0m[0;31m===> [1mCompiling src/demo.erl failed
+[0m[0m    ┌─ src/demo.erl:
+    │
+ 10 │      Y = X +[1;31m,[0m[0m
+    │             [1;31m╰──[0m[0m syntax error before: ','
+
+

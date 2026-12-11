@@ -77,21 +77,52 @@ limit_lines() {
   return 0
 }
 
-# compile_filter <mode> <rels-file> <out-file>: mode fail keeps every
-# `file:N:` line, except warnings of files that were not edited; mode ok keeps
-# only warnings of edited files.
+# strip_ansi <file>: rewrites the file without ANSI escape sequences (rebar3
+# colours its output even when piped).
+strip_ansi() {
+  awk 'BEGIN { re = sprintf("%c", 27) "\\[[0-9;]*[A-Za-z]" } { gsub(re, ""); print }' "$1" > "$1.s" \
+    && cat "$1.s" > "$1"
+  rm -f "$1.s"
+}
+
+# compile_filter <mode> <rels-file> <out-file>: out-file is ANSI-free. Reads
+# classic `file:N: message` lines and rebar3 rich boxes (`┌─ file:`, a
+# `N │` gutter line, a `╰── message` marker; several markers per box) and
+# prints `file:N: message`. Mode fail keeps every finding, except warnings of
+# files that were not edited; mode ok keeps only warnings of edited files.
 compile_filter() {
   awk -F: -v mode="$1" '
+    BEGIN { top = "┌─ "; bar = "│"; mark = "╰──"; file = ""; ln = 0 }
     FNR == NR { if ($0 != "") rel[++n] = $0; next }
-    /:[0-9]+:/ {
-      p = $1; sub(/^\.\//, "", p)
+    {
+      cand = ""
+      if (index($0, top) > 0) {
+        file = substr($0, index($0, top) + length(top))
+        sub(/[ \t]*$/, "", file); sub(/:$/, "", file); sub(/^\.\//, "", file)
+        ln = 0
+        next
+      }
+      if (match($0, /^ *[0-9]+ /) && index($0, bar) == RLENGTH + 1) {
+        ln = substr($0, 1, RLENGTH) + 0
+        next
+      }
+      if (index($0, mark) > 0) {
+        if (file == "" || ln == 0) next
+        msg = substr($0, index($0, mark) + length(mark))
+        sub(/^[ \t]+/, "", msg); sub(/[ \t]+$/, "", msg)
+        cand = file ":" ln ": " msg
+        p = file
+      } else if (index($0, bar) == 0 && $0 ~ /:[0-9]+:/) {
+        cand = $0
+        p = $1; sub(/^\.\//, "", p)
+      } else next
       m = 0
       for (i = 1; i <= n; i++) {
         r = rel[i]
         if (p == r || (length(p) > length(r) && substr(p, length(p) - length(r)) == "/" r)) { m = 1; break }
       }
-      if (index($0, "Warning:") > 0) { if (m) print }
-      else if (mode == "fail") print
+      if (index(cand, "Warning:") > 0) { if (m) print cand }
+      else if (mode == "fail") print cand
     }' "$2" "$3"
 }
 
@@ -148,6 +179,7 @@ check_root() {
     shift 2
     run_step "$root" "$@"
     rc=$?
+    strip_ansi "$tmp.out"
     [ "$rc" = 124 ] && return 2
     if [ "$rc" = 127 ]; then
       printf '%s crashed in %s:\n' "$1" "$root" > "$tmp.crash"

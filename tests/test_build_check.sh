@@ -158,6 +158,88 @@ test_edited_warning_blocks() {
   assert_contains "$_err" "src/a.erl:5:1" "warning shown"
 }
 
+test_rich_error_parsed() {
+  setup
+  edit "$T/proj/src/demo.erl"
+  export STUB_COMPILE_EXIT=1
+  export STUB_COMPILE_OUT="$ROOT/tests/fixtures/rebar3_rich_error.txt"
+  hook
+  assert_eq 2 "$_rc" "exit"
+  assert_contains "$_err" "src/demo.erl:10: syntax error before: ','" "file:line: message"
+  assert_not_contains "$_err" $'\033' "no ANSI escapes"
+  assert_not_contains "$_err" "┌─" "no box characters"
+}
+
+test_rich_error_parsed_c_locale() {
+  setup
+  edit "$T/proj/src/demo.erl"
+  export STUB_COMPILE_EXIT=1
+  export STUB_COMPILE_OUT="$ROOT/tests/fixtures/rebar3_rich_error.txt"
+  LC_ALL=C hook
+  assert_eq 2 "$_rc" "exit"
+  assert_contains "$_err" "src/demo.erl:10: syntax error before: ','" "file:line: message"
+}
+
+test_rich_warning_in_edited_file_blocks() {
+  setup
+  edit "$T/proj/src/demo.erl"
+  export STUB_COMPILE_OUT="$ROOT/tests/fixtures/rebar3_rich_warning.txt"
+  hook
+  assert_eq 2 "$_rc" "exit"
+  assert_contains "$_err" "src/demo.erl:7: Warning: variable 'Y' is unused" "warning shown"
+  assert_not_contains "$_err" $'\033' "no ANSI escapes"
+}
+
+test_rich_warning_in_other_file_not_blocking() {
+  setup
+  edit "$T/proj/src/a.erl"
+  export STUB_COMPILE_OUT="$ROOT/tests/fixtures/rebar3_rich_warning.txt"
+  hook
+  assert_eq 0 "$_rc" "exit"
+}
+
+test_rich_error_in_other_file_still_reported() {
+  setup
+  edit "$T/proj/src/a.erl"
+  export STUB_COMPILE_EXIT=1
+  export STUB_COMPILE_OUT="$ROOT/tests/fixtures/rebar3_rich_error.txt"
+  hook
+  assert_eq 2 "$_rc" "exit"
+  assert_contains "$_err" "src/demo.erl:10: syntax error before: ','" "error in other file kept"
+}
+
+test_rich_several_markers_in_one_box() {
+  setup
+  edit "$T/proj/src/a.erl"
+  export STUB_COMPILE_EXIT=1
+  local e=$'\033' t
+  t="$e[0;31m===> $e[1mCompiling src/a.erl failed$e[0m
+    ┌─ src/a.erl:
+    │
+ 4 │      foo(X) -> $e[1;31mY$e[0m.
+    │                $e[1;31m╰──$e[0m $e[0m variable 'Y' is unbound
+    │
+ 9 │      bar() -> baz(.
+    │                   $e[1;31m╰──$e[0m $e[0m syntax error before: '.'"
+  export STUB_COMPILE_OUT="$(out c "$t")"
+  hook
+  assert_eq 2 "$_rc" "exit"
+  assert_contains "$_err" "src/a.erl:4: variable 'Y' is unbound" "first marker"
+  assert_contains "$_err" "src/a.erl:9: syntax error before: '.'" "second marker"
+  assert_not_contains "$_err" $'\033' "no ANSI escapes"
+}
+
+test_fallback_tail_strips_ansi() {
+  setup
+  edit "$T/proj/src/a.erl"
+  export STUB_COMPILE_EXIT=1
+  export STUB_COMPILE_OUT="$(out c "$(printf '\033[0;31m===> Config failed\033[0m')")"
+  hook
+  assert_eq 2 "$_rc" "exit"
+  assert_contains "$_err" "===> Config failed" "tail kept"
+  assert_not_contains "$_err" $'\033' "no ANSI escapes"
+}
+
 test_findings_capped_at_20() {
   setup
   edit "$T/proj/src/a.erl"
