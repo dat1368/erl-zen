@@ -5,7 +5,7 @@ Read it while writing or reviewing code that talks to other nodes, forms a clust
 Project conventions override these rules.
 
 ### DST-01 Use short or long node names consistently
-- **Rule:** Start every node of a cluster with the same naming mode: `-sname` for all, or `-name` for all. Use long names (`-name`, fully qualified host names) for anything that spans hosts, and short names only for one machine or a flat network where the short host name resolves.
+- **Rule:** Start every node of a cluster with the same naming mode: `-sname` for all, or `-name` for all. Use long names (`-name`, fully qualified host names) for anything that spans hosts, and short names only for one machine or a flat network where the short host name resolves. The cookie comes from `~/.erlang.cookie` or another file-based mechanism, not the command line (DST-02).
 - **Why:** A node started with a short name cannot communicate with a node started with a long name, so the mix fails with no useful hint. Long names also need the host part to resolve the same way on every node.
 - **Source:** [Distributed Erlang](https://www.erlang.org/doc/system/distributed.html) (Nodes, Node Connections)
 - **Min OTP:** 25
@@ -13,20 +13,20 @@ Project conventions override these rules.
 
 BAD:
 ```console
-$ erl -sname web -setcookie "$COOKIE"
-$ erl -name worker@db1.example.org -setcookie "$COOKIE"
+$ erl -sname web
+$ erl -name worker@db1.example.org
 ```
 
 GOOD:
 ```console
-$ erl -name web@app1.example.org -setcookie "$COOKIE"
-$ erl -name worker@db1.example.org -setcookie "$COOKIE"
+$ erl -name web@app1.example.org
+$ erl -name worker@db1.example.org
 ```
 
 ### DST-02 Treat the cookie as a shared password and use TLS on untrusted networks
-- **Rule:** Give every cluster its own random cookie, keep it out of the repository and out of command lines (use the mode-400 `~/.erlang.cookie` file or the deployment's secret store), and run distribution over TLS with `-proto_dist inet_tls` and `verify_peer` unless the network is fully trusted.
-- **Why:** The cookie only checks that two nodes belong together; it does not encrypt anything. Without TLS the traffic is plaintext and the handshake is weak, so anyone who learns the cookie, or can sniff and guess it, can connect and run any code on every node. Over `inet_tls` the TLS handshake authenticates the peer, and the cookie is checked afterwards.
-- **Source:** [Using TLS for Erlang Distribution](https://www.erlang.org/doc/apps/ssl/ssl_distribution.html) (Building Boot Files, Specifying Distribution Options)
+- **Rule:** Give every cluster its own random cookie, keep it out of the repository and out of command lines (use the mode-400 `~/.erlang.cookie` file or the deployment's secret store), and run distribution over TLS with `-proto_dist inet_tls` and `verify_peer` unless the network is fully trusted. Firewall epmd (port 4369) and the distribution port range to the cluster's hosts.
+- **Why:** The cookie only checks that two nodes belong together; it does not encrypt anything. Without TLS the traffic is plaintext and the handshake is weak, so anyone who learns the cookie, or can sniff and guess it, can connect and run any code on every node. Over `inet_tls` the TLS handshake authenticates the peer, and the cookie is checked afterwards. TLS protects the distribution connection, not who can reach epmd or the listening ports, so restrict those at the network level.
+- **Source:** [Using TLS for Erlang Distribution](https://www.erlang.org/doc/apps/ssl/ssl_distribution.html) (Specifying Distribution Module for net_kernel, Specifying TLS Options)
 - **Min OTP:** 25
 - **Elvis:** not lintable
 
@@ -74,19 +74,19 @@ GOOD:
 
 init([]) ->
     ok = net_kernel:monitor_nodes(true),
-    {ok, #{up => nodes()}}.
+    {ok, #{up => sets:from_list(nodes())}}.
 
 handle_info({nodeup, Node}, #{up := Up} = State) ->
-    {noreply, State#{up := [Node | Up]}};
+    {noreply, State#{up := sets:add_element(Node, Up)}};
 handle_info({nodedown, Node}, #{up := Up} = State) ->
-    {noreply, State#{up := lists:delete(Node, Up)}};
+    {noreply, State#{up := sets:del_element(Node, Up)}};
 handle_info(Msg, State) ->
     ?LOG_WARNING("unexpected message: ~p", [Msg]),
     {noreply, State}.
 ```
 
 ### DST-04 Call remote nodes with `erpc` and an explicit timeout
-- **Rule:** Use `erpc:call/5` with a finite timeout (or `erpc:call/4`'s default only on purpose: it is `infinity`) instead of `rpc:call`. Handle the failures you can act on by matching the specific reasons: `error:{erpc, timeout}`, `error:{erpc, noconnection}`, and a remote runtime error `error:{exception, Reason, Stack}`.
+- **Rule:** Use `erpc:call/5` and pass a finite timeout (`erpc:call/4` defaults to `infinity`) instead of `rpc:call`. Handle the failures you can act on by matching the specific reasons: `error:{erpc, timeout}`, `error:{erpc, noconnection}`, and a remote runtime error `error:{exception, Reason, Stack}`.
 - **Why:** `erpc` (OTP 23+) raises exceptions with the original class instead of returning `{badrpc, _}` terms that look like normal results. After a timeout or lost connection the function may or may not have run, and a late result is dropped, so make the call idempotent or check its effect. A remote `throw` is re-raised as a `throw`, a remote `exit` as `exit:{exception, Reason}` or `exit:{signal, Reason}`; other `{erpc, _}` reasons (`badarg`, `system_limit`, `notsup`) are left to crash the caller.
 - **Source:** [erpc](https://www.erlang.org/doc/apps/kernel/erpc.html) (call/5)
 - **Min OTP:** 25
@@ -112,7 +112,7 @@ release(Node) ->
 ```
 
 ### DST-05 Monitor remote processes and handle `noconnection`
-- **Rule:** When you wait on a process on another node, monitor it and match `{'DOWN', Ref, process, Pid, Reason}`; treat `noconnection` as "unknown", not as "dead". Keep the `after` timeout as well. See CON-06 for monitor against link.
+- **Rule:** When you wait on a process on another node, monitor it and match `{'DOWN', Ref, process, Pid, Reason}`; treat `noconnection` as "unknown", not as "dead". Keep the `after` timeout as well, and use an alias (CON-11) so a late reply after the timeout is dropped. See CON-06 for monitor against link.
 - **Why:** If the link to the node breaks, every monitor on that node fires with reason `noconnection`, while the remote process may still be running and may even have handled the request. A caller that only has a timeout cannot tell a lost node from a slow reply. With `noproc` the process did not exist when the monitor was set.
 - **Source:** [erlang:monitor/2](https://www.erlang.org/doc/apps/erts/erlang.html#monitor/2) (Info)
 - **Min OTP:** 25
@@ -131,10 +131,11 @@ GOOD:
 ```erlang
 -spec ask(pid(), term()) -> {ok, term()} | {error, term()}.
 ask(Pid, Req) ->
-    Ref = erlang:monitor(process, Pid),
-    Pid ! {request, {self(), Ref}, Req},
+    %% Ref is also an alias: the server replies with `Ref ! {reply, Ref, R}`
+    Ref = erlang:monitor(process, Pid, [{alias, reply_demonitor}]),
+    Pid ! {request, Ref, Req},
     receive
-        {Ref, Reply} -> erlang:demonitor(Ref, [flush]), {ok, Reply};
+        {reply, Ref, Reply} -> {ok, Reply};
         %% Reason is noproc, noconnection, or the process's exit reason
         {'DOWN', Ref, process, Pid, Reason} -> {error, Reason}
     after 5000 -> erlang:demonitor(Ref, [flush]), {error, timeout}
@@ -158,6 +159,7 @@ start_session(Id) ->
 
 GOOD:
 ```erlang
+%% The pg scope my_scope must be started in the supervision tree (OTP-17).
 -spec join(term()) -> ok.
 join(Topic) -> pg:join(my_scope, Topic, self()).
 
@@ -185,20 +187,23 @@ handle_cast({put, K, V}, #{data := Data} = State) ->
 
 GOOD:
 ```erlang
-%% Values are {Version, Value}; after a heal both sides send their data
+%% Values are {Version, Value}; after a heal both sides send their entries
 %% and keep the larger tuple per key, so they converge on the same result.
+%% One small cast per key (DST-08); a cast to a name not yet registered is dropped.
 handle_info({nodeup, Node}, #{data := Mine} = State) ->
-    ok = erpc:cast(Node, gen_server, cast, [?MODULE, {merge, Mine}]),
+    maps:foreach(fun(K, V) ->
+                     ok = erpc:cast(Node, gen_server, cast, [?MODULE, {merge, K, V}])
+                 end, Mine),
     {noreply, State}.
 
-handle_cast({merge, Theirs}, #{data := Mine} = State) ->
-    Merged = maps:merge_with(fun(_Key, A, B) -> max(A, B) end, Mine, Theirs),
+handle_cast({merge, K, V}, #{data := Mine} = State) ->
+    Merged = maps:update_with(K, fun(Old) -> max(Old, V) end, V, Mine),
     {noreply, State#{data := Merged}}.
 ```
 
 ### DST-08 Keep distributed messages small
 - **Rule:** Do not send large terms between nodes in one message. Send a key or a small descriptor, send bounded chunks, or let the receiver fetch what it needs. Do not raise `+zdbbl` or set `process_flag(async_dist, true)` to hide the problem. For the local copying cost see EFF-16.
-- **Why:** Two nodes share one connection, so a big message occupies the link and delays the other messages between them. Large messages are split into fragments (OTP 22+), which lets other traffic through between fragments but does not remove the cost. When the outgoing buffer reaches the busy limit (`+zdbbl`, 1024 KB by default) a sender blocks until it drains; `async_dist` removes that back-pressure, and the buffer then grows without a runtime-enforced bound.
+- **Why:** Two nodes share one connection, so a big message occupies the link and delays the other messages between them. When the outgoing buffer reaches the busy limit (`+zdbbl`, 1024 KB by default) a sender blocks until it drains. With `async_dist` enabled sends never block and the runtime enforces no flow control, so you would have to provide it yourself.
 - **Source:** [erl: +zdbbl](https://www.erlang.org/doc/apps/erts/erl_cmd.html) (+zdbbl)
 - **Min OTP:** 25
 - **Elvis:** not lintable
@@ -228,8 +233,8 @@ push(_Size, Pid, Last) ->
 
 ### DST-09 Do not send local funs between nodes with different code
 - **Rule:** Between nodes, pass `{Module, Function, Args}` or an external fun (`fun Module:Function/Arity`) and make sure the module is exported and loaded on the target. Do not send a `fun (...) -> ... end` unless every node runs exactly the same build of the defining module.
-- **Why:** A local fun is tied to the version of the module that created it. On a node whose version of that module differs, calling it fails: through `erpc` the caller gets `error:{exception, {badfun, Fun}, Stack}` (a bad fun, not an `undef`). During a rolling upgrade this breaks exactly when nodes disagree. An external fun is resolved by name on the receiver, so it calls whatever version is loaded there.
-- **Source:** [Distributed Erlang](https://www.erlang.org/doc/system/distributed.html) (Nodes, Node Connections)
+- **Why:** A local fun is tied to the version of the module that created it. On a node whose version of that module differs, calling it fails: through `erpc` the caller gets `error:{exception, {badfun, Fun}, Stack}` (a bad fun, not an `undef`; this is what current OTP raises, not a documented contract). During a rolling upgrade this breaks exactly when nodes disagree. An external fun is resolved by name on the receiver, so it calls whatever version is loaded there.
+- **Source:** [Reference Manual: Expressions](https://www.erlang.org/doc/system/expressions.html) (Fun Expressions)
 - **Min OTP:** 25
 - **Elvis:** not lintable
 
@@ -251,7 +256,7 @@ incr(N) -> N + 1.
 
 ### DST-10 Test node failures with `peer`
 - **Rule:** Test distribution code against real nodes started with `peer:start_link/1` (OTP 25+), kill them with `erlang:halt/0`, and assert on `nodedown`, `noconnection` or your reconnect path. Stop the node with `peer:stop/1` at the end. Do not use `slave` or `ct_slave`.
-- **Why:** Mocks cannot show how code behaves when a connection breaks. `peer` starts a clean node from the test, returns its name, and cleans it up; `slave` is deprecated. The test node must itself be distributed (started with `-sname`/`-name`, or via `net_kernel:start/2`), and `peer_down => continue` stops a deliberate crash from also taking down the caller.
+- **Why:** Mocks cannot show how code behaves when a connection breaks. `peer` starts a clean node from the test, returns its name, and cleans it up; `slave` is deprecated. The test node must itself be distributed (started with `-sname`/`-name`, or via `net_kernel:start/2`), and `peer_down => continue` keeps the control process alive after the node is killed (the default `stop` makes it exit normally), so the final `peer:stop/1` still has a process to talk to instead of failing with `noproc`.
 - **Source:** [peer](https://www.erlang.org/doc/apps/stdlib/peer.html) (start_link/1, stop/1)
 - **Min OTP:** 25
 - **Elvis:** not lintable
