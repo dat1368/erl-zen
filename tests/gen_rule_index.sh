@@ -12,6 +12,7 @@ for f in "$dir"/*.md; do
     rest="${line#\#\#\# }"
     id="${rest%% *}"
     title="${rest#* }"
+    title="$(printf '%s' "$title" | sed 's/|/\\|/g')"
     printf '| %s | %s | [%s](%s) |\n' "$id" "$title" "$name" "$f"
   done
 done

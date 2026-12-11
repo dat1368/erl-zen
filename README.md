@@ -5,7 +5,7 @@ erl-zen is a set of Erlang skills for Claude Code. One skill helps Claude write 
 ## Requirements
 
 - macOS and Linux. Hooks are bash scripts; Windows is not supported.
-- Hooks need `bash`, `git`, and the `elvis` CLI on `PATH` (elvis 6.0.0 or newer). Without elvis the elvis hook is skipped; the skill still works.
+- Hooks need `bash`, `git`, and the `elvis` CLI on `PATH` (elvis 6.0.0 or newer). Without elvis the elvis hook is skipped (with a one-time note); the skill still works.
 - Build tools: rebar3 and erlang.mk.
 - OTP 25 or newer.
 - Claude Code only.
@@ -78,12 +78,12 @@ No command is needed. Claude loads the `erl-zen` skill by itself when you write,
 
 ### Elvis check on edit
 
-Runs before and after every `Edit`, `Write` or `MultiEdit` on a `.erl` or `.hrl` file. The "before" run records what elvis already reports in that file. The "after" run reports only the new violations the edit introduced, matched by rule and function, so line shifts and old findings do not count. A function that already broke a rule before the edit is not reported again for it. Claude sees the list and fixes it.
+Runs before and after every `Edit`, `Write` or `MultiEdit` on a `.erl` or `.hrl` file. The "before" run records what elvis already reports in that file. The "after" run compares by rule and function, not by line number, so line shifts do not count. Only violations beyond the pre-edit count for that rule and function are reported. The same finding (file, rule, function) is reported at most twice per session. Claude sees the list and fixes it.
 
-- Needs elvis 6.0.0 or newer on `PATH`, or set `ERL_ZEN_ELVIS` to its path. If elvis is missing the hook is skipped silently.
+- Needs elvis 6.0.0 or newer on `PATH`, or set `ERL_ZEN_ELVIS` to its path. If elvis is missing the hook is skipped with a one-time note.
 - The project's own `elvis.config` wins. It is looked up from the project root up to the git top level. Without one, the plugin's `config/elvis.config` is used.
 - Files under `_build`, `_checkouts` and `deps` are skipped.
-- A slow, crashing or unparsable elvis run never blocks you.
+- A slow, crashing or unparsable elvis run never blocks you. A crash gives a one-time note; a timeout gives a short note each time.
 
 Install elvis from source (this is the install the elvis README documents):
 
@@ -122,7 +122,7 @@ Project settings win over the plugin defaults: the repo's `elvis.config`, `CLAUD
 
 ## OTP versions
 
-Rule content covers OTP 25 and newer. `references/otp-versions.md` lists the first OTP release of each feature, so Claude only uses what the project's target OTP supports. The target is read from `minimum_otp_vsn`, `.tool-versions`, `.erlang-version` or the CI config. The tests run on OTP 27 and the latest OTP release, and the default elvis config targets the current `elvis_core`. Hook enforcement needs an elvis that runs on the host OTP; projects on an older OTP get the skill's guidance but may not get hook enforcement.
+Rule content covers OTP 25 and newer. `references/otp-versions.md` lists the first OTP release of each feature, so Claude only uses what the project's target OTP supports. The target is read from `minimum_otp_vsn`, `.tool-versions`, `.erlang-version` or the CI config. Tested locally with OTP 27 and 28. The default elvis config targets the current `elvis_core`. Hook enforcement needs an elvis that runs on the host OTP; projects on an older OTP get the skill's guidance but may not get hook enforcement.
 
 ## Rule index
 
