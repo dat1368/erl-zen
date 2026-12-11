@@ -6,7 +6,7 @@ Project conventions override these rules.
 
 ### CON-01 Start long-lived processes with `proc_lib` and link them to an owner
 - **Rule:** Start a long-lived process that is not a behaviour with `proc_lib:start_link/3` (or `proc_lib:spawn_link/3`), and put it under a supervisor. Do not use bare `spawn/1` for it. Use `proc_lib:start_link` when the caller must wait until the process is initialised.
-- **Why:** A `proc_lib` process records its ancestors and writes a crash report when it dies, and the link ties its life to its parent. A bare `spawn` has neither, so a crash leaves little trace and nothing stops or restarts the process. See OTP-01 and OTP-02 for when to use a behaviour instead.
+- **Why:** A `proc_lib` process records its ancestors and writes a crash report when it dies, and the link ties its life to its parent. A bare `spawn` has neither, so a crash leaves little trace and nothing stops or restarts the process. A process that is not a behaviour must also handle system messages and its parent's exit itself; OTP-01 and OTP-02 say when to use a behaviour instead.
 - **Source:** [proc_lib](https://www.erlang.org/doc/apps/stdlib/proc_lib.html) (start_link/3, init_ack/2)
 - **Min OTP:** 25
 - **Elvis:** not lintable
@@ -29,16 +29,18 @@ start_link() -> proc_lib:start_link(?MODULE, init, [self()]).
 
 init(Parent) ->
     proc_lib:init_ack(Parent, {ok, self()}),
-    loop(#{}).
+    loop().
 
-loop(State) ->
-    receive stop -> ok end,
-    State.
+loop() ->
+    receive
+        stop -> ok;
+        Other -> logger:warning("unexpected message: ~p", [Other]), loop()
+    end.
 ```
 
 ### CON-02 Match replies to requests with a reference or `gen_server:send_request`
-- **Rule:** Tag every request with a unique reference (a monitor reference works, and also reports a dead server) and receive only the reply carrying that reference. When the server is a `gen_server`, use `gen_server:send_request/2` and `gen_server:receive_response/2` to issue several requests before waiting.
-- **Why:** An untagged `{reply, R}` can be a leftover answer to an earlier, timed-out request. `send_request` is OTP 23+, `receive_response/2` OTP 24+ and request-id collections OTP 25+. OTP-09 covers the blocking `gen_server:call`.
+- **Rule:** Tag every request with a unique reference (a monitor reference works, and also reports a dead server) and receive only the reply carrying that reference. When the server is a `gen_server`, use `gen_server:send_request/2` and `gen_server:receive_response/2` to issue several requests before waiting for any of them.
+- **Why:** An untagged `{reply, R}` can be a leftover answer to an earlier, timed-out request. `receive_response/2` abandons the request on timeout, so a late reply is ignored (when the server's node supports aliases, OTP 24+), whereas `wait_response` and `check_response` keep it open. `send_request/2` is OTP 23+, `receive_response/2` OTP 24+, request-id collections (`reqids_new/0`, for many requests) OTP 25+. OTP-09 covers the blocking `gen_server:call`.
 - **Source:** [gen_server](https://www.erlang.org/doc/apps/stdlib/gen_server.html) (send_request/2, receive_response/2)
 - **Min OTP:** 25
 - **Elvis:** not lintable
@@ -55,17 +57,16 @@ ask(Pid, Req) ->
 
 GOOD:
 ```erlang
-ask(Pid, Req) ->
-    Mon = monitor(process, Pid),
-    Pid ! {request, {self(), Mon}, Req},
-    receive
-        {Mon, R} -> demonitor(Mon, [flush]), {ok, R};
-        {'DOWN', Mon, process, Pid, Why} -> {error, Why}
-    after 5000 -> demonitor(Mon, [flush]), {error, timeout}
+-spec ask_both(gen_server:server_ref(), gen_server:server_ref(), term()) ->
+          {ok, [term()]} | {error, failed}.
+ask_both(A, B, Req) ->
+    IdA = gen_server:send_request(A, Req),
+    IdB = gen_server:send_request(B, Req),
+    case {gen_server:receive_response(IdA, 5000),
+          gen_server:receive_response(IdB, 5000)} of
+        {{reply, RA}, {reply, RB}} -> {ok, [RA, RB]};
+        _ -> {error, failed}
     end.
-
-ask_gs(Srv, Req) ->
-    gen_server:receive_response(gen_server:send_request(Srv, Req), 5000).
 ```
 
 ### CON-03 Give every reply `receive` an `after` clause
@@ -97,15 +98,14 @@ fetch(Pid) ->
 ```
 
 ### CON-04 Keep selective receives cheap: create the reference just before the `receive`
-- **Rule:** When you wait for one specific message, match on a reference that you create with `make_ref/0` or `monitor/2` in the same function, just before the `receive`. Keep mailboxes short: handle messages in the order they arrive, and do not leave unmatched messages in the queue.
-- **Why:** A `receive` scans the queue from the oldest message until one matches, which is expensive in a process with a long mailbox. When the compiler sees that the reference was created just before the `receive`, no older message can match, so the scan starts after that point. The compiler marks such a `receive` as optimised in its `recv_opt_info` output.
-- **Source:** [Efficiency Guide: Processes](https://www.erlang.org/doc/system/eff_guide_processes.html) (Receiving Messages)
+- **Rule:** When you wait for one specific message, match on a reference that you create with `monitor/2` or `make_ref/0` in the same function, just before the `receive`. The optimisation applies only if every clause of the `receive` matches that reference (a `'DOWN'` message carrying the monitor reference counts); an unrelated or catch-all clause loses it. Check with `erlc +recv_opt_info`. Keep mailboxes short.
+- **Why:** A `receive` scans from the oldest message, which is costly when the mailbox is long. When the reference is created just before the `receive`, no older message can match it, so the scan starts after that point. The Efficiency Guide describes this for `monitor/2`; the compiler reports the same optimisation for `make_ref/0` (seen with `+recv_opt_info`).
+- **Source:** [Efficiency Guide: Processes](https://www.erlang.org/doc/system/eff_guide_processes.html) (Fetching Received Messages)
 - **Min OTP:** 25
 - **Elvis:** not lintable
 
 BAD:
 ```erlang
-%% nocompile
 %% A counter id is not known to be fresh: every call scans the whole mailbox.
 call(Pid, Id, Req) ->
     Pid ! {request, self(), Id, Req},
@@ -117,7 +117,6 @@ call(Pid, Id, Req) ->
 
 GOOD:
 ```erlang
-%% nocompile
 %% The reference is created right before the receive, so older messages are skipped.
 call(Pid, Req) ->
     Ref = make_ref(),
@@ -166,7 +165,7 @@ loop(Count) ->
 BAD:
 ```erlang
 run(Job) ->
-    %% if work/1 crashes, the caller is killed too
+    %% if work/1 crashes, a caller that does not trap exits dies too
     spawn_link(fun() -> work(Job) end),
     ok.
 
@@ -215,13 +214,14 @@ loop(Parent) ->
     receive
         {'EXIT', Parent, Reason} -> exit(Reason);
         {'EXIT', _Child, _Reason} -> loop(Parent);
-        stop -> ok
+        stop -> ok;
+        Other -> logger:warning("unexpected message: ~p", [Other]), loop(Parent)
     end.
 ```
 
 ### CON-08 Register names sparingly
 - **Rule:** Register a process under a local name only when it is a singleton that unrelated callers must find. Otherwise pass the pid, or a reference, to the processes that need it. Never build names from runtime data.
-- **Why:** Registered names are a node-wide table, so a second registration of a name fails with `badarg`. A name made with `list_to_atom/1` creates an atom that is never collected, see EFF-19. OTP-20 covers the same rule for `gen_server`.
+- **Why:** Registered names are a node-wide table, so a second registration of a name fails with `badarg`. A name made with `list_to_atom/1` creates an atom that is never collected, see EFF-19. OTP-20 covers the same rule for `gen_server`, and OTP-17 covers `pg` for finding many processes.
 - **Source:** [erlang:register/2](https://www.erlang.org/doc/apps/erts/erlang.html#register/2) (register/2)
 - **Min OTP:** 25
 - **Elvis:** not lintable
@@ -229,21 +229,24 @@ loop(Parent) ->
 BAD:
 ```erlang
 start(Id) ->
-    Pid = spawn(fun() -> receive stop -> ok end end),
+    Pid = proc_lib:spawn_link(fun() -> receive stop -> ok end end),
     true = register(list_to_atom("worker_" ++ Id), Pid),
     Pid.
 ```
 
 GOOD:
 ```erlang
+%% The caller keeps the pid and sends to it directly.
 -spec start() -> pid().
 start() ->
     proc_lib:spawn_link(fun() -> receive stop -> ok end end).
+
+stop(Pid) -> Pid ! stop, ok.
 ```
 
 ### CON-09 Do not spawn a process for every tiny computation
 - **Rule:** Use a process for state, isolation or real parallel work, not to structure code. Run short computations in the calling process. When work is large enough to parallelise, split it into a bounded number of chunks.
-- **Why:** A process is cheap but not free: a new one starts at 327 words of memory, and its arguments and result are copied between heaps. For tiny work that cost outweighs the work, and an unbounded spawn per item can exhaust memory.
+- **Why:** A process is cheap but not free: a new one starts at 327 words of memory, and its arguments and result are copied between heaps. For tiny work that cost outweighs the work, and an unbounded spawn per item can exhaust memory (see EFF-20 for the process limit).
 - **Source:** [Efficiency Guide: Processes](https://www.erlang.org/doc/system/eff_guide_processes.html) (Creating an Erlang Process)
 - **Min OTP:** 25
 - **Elvis:** not lintable
@@ -263,8 +266,8 @@ double_all(List) ->
 ```
 
 ### CON-10 Use ETS for shared read-mostly state, not as a lock
-- **Rule:** Put data that many processes read and few write into a `public` ETS table. Change it with one atomic call such as `ets:update_counter/4`, `ets:insert_new/2` or `ets:select_replace/2`. Do not read a value, compute and write it back, and do not build a lock out of a table.
-- **Why:** Each ETS call is atomic, but a lookup followed by an insert is not, so two processes can both read the old value and lose an update. If updates must be ordered, send them to the process that owns the table. See EFF-14 for table options and OTP-18 for ownership.
+- **Rule:** Put data that many processes read and few write into a `public` ETS table. Change it with one atomic call such as `ets:update_counter/4` or `ets:select_replace/2`. Do not read a value, compute and write it back, and do not build a lock out of a table: use a process or `global:trans/2` for mutual exclusion. `ets:insert_new/2` is fine for claim-once or de-duplication.
+- **Why:** Each ETS call is atomic, but a lookup followed by an insert is not, so two processes can both read the old value and lose an update. An ETS "lock" (a key inserted with `insert_new/2`) is never released if its holder crashes and has no queueing or fairness. If updates must be ordered, send them to the process that owns the table. See EFF-14 for table options and OTP-18 for ownership.
 - **Source:** [ets](https://www.erlang.org/doc/apps/stdlib/ets.html) (update_counter/4, Concurrency)
 - **Min OTP:** 25
 - **Elvis:** not lintable
@@ -286,9 +289,9 @@ incr(Tab, Key) ->
 ```
 
 ### CON-11 Reply to an alias so a late reply cannot reach the caller
-- **Rule:** In a hand-written request/reply, create the reply address with `monitor(process, Pid, [{alias, reply_demonitor}])` and have the server send the reply to that alias. After a timeout, call `demonitor(Ref, [flush])` to deactivate the alias.
+- **Rule:** In a hand-written request/reply, create the reply address with `monitor(process, Pid, [{alias, reply_demonitor}])` and have the server send the reply to that alias (`Alias ! {reply, Alias, R}`). After a timeout, call `demonitor(Ref, [flush])` to deactivate the alias.
 - **Why:** Messages sent to a deactivated alias are dropped before they reach the mailbox, so a reply that arrives after the timeout never pollutes it. Aliases are OTP 24+, and since OTP 24 `gen_server:call` uses them itself (see OTP-09). Both nodes must run OTP 24 or later.
-- **Source:** [erlang:monitor/3](https://www.erlang.org/doc/apps/erts/erlang.html#monitor/3) (alias option)
+- **Source:** [Reference Manual: Processes](https://www.erlang.org/doc/system/ref_man_processes.html) (Process Aliases)
 - **Min OTP:** 25
 - **Elvis:** not lintable
 
@@ -316,9 +319,9 @@ call(Pid, Req) ->
 ```
 
 ### CON-12 Know when a send is silently dropped
-- **Rule:** Do not treat `Pid ! Msg` as proof of delivery. If the sender needs to know the message was handled, ask for a reply or acknowledgement and monitor the receiver. When sending to a registered name, handle `badarg`.
-- **Why:** A send to a pid whose process is gone, local or remote, succeeds and the message is dropped. A send to a registered name that does not exist raises `badarg`, and that is the only case where `!` fails for an unreachable target. Signals sent over distribution can be lost if the connection goes down.
-- **Source:** [Reference Manual: Processes](https://www.erlang.org/doc/system/ref_man_processes.html) (Sending Signals, Signal Delivery)
+- **Rule:** Do not treat `Pid ! Msg` as proof of delivery. If the sender needs to know the message was handled, ask for a reply or acknowledgement and monitor the receiver. When a registered name may legitimately be absent, handle the `badarg` (crashing on a wrong name is often the right outcome).
+- **Why:** A send to a pid whose process is gone, local or remote, succeeds and the message is dropped. A send to a registered name that does not exist raises `badarg`, (a failure only for names, not pids). Signals sent over distribution can be lost if the connection goes down.
+- **Source:** [Reference Manual: Processes](https://www.erlang.org/doc/system/ref_man_processes.html) (Delivery of Signals)
 - **Min OTP:** 25
 - **Elvis:** not lintable
 
@@ -333,7 +336,7 @@ notify(Name, Msg) ->
 GOOD:
 ```erlang
 -spec notify(atom(), term()) -> ok | {error, not_registered}.
-notify(Name, Msg) ->
+notify(Name, Msg) when is_atom(Name) ->
     try Name ! Msg of
         _ -> ok
     catch
