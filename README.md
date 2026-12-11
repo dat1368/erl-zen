@@ -1,5 +1,7 @@
 <p align="center"><img src="assets/banner.svg" alt="erl-zen: Claude Code skills and hooks for writing and reviewing Erlang/OTP code" width="100%"></p>
 
+<p align="center"><a href="https://github.com/sponsors/datnguyen-tt"><img src="https://img.shields.io/badge/Sponsor-%E2%99%A5-ea4aaa?logo=githubsponsors&logoColor=white" alt="Sponsor"></a></p>
+
 # erl-zen
 
 Claude Code skills for writing and reviewing Erlang/OTP code. The rules are short, with IDs, thresholds and sources. Two hooks lint each edit with elvis and check that the project still builds at the end of a turn.
