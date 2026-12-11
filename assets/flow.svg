@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 340" width="1200" height="340" role="img" aria-label="erl-zen feedback loop: Claude edits a file, elvis reports the one violation the edit added, Claude fixes it">
+  <rect width="1200" height="340" rx="20" fill="#15181D"/>
+  <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+    <text x="48" y="52" font-size="14" letter-spacing="2.5" fill="#8B949E">THE ERL-ZEN FEEDBACK LOOP</text>
+    <text x="48" y="98" font-size="34" font-weight="800" fill="#F2F4F7">A violation. A rule. A better next step.</text>
+
+    <rect x="48" y="128" width="320" height="170" rx="14" fill="#1E232A" stroke="#30363D"/>
+    <text x="72" y="160" font-size="13" letter-spacing="1" fill="#8B949E">01 / EDIT</text>
+    <text x="72" y="196" font-size="22" font-weight="700" fill="#F2F4F7">Claude edits user.erl</text>
+    <text x="72" y="226" font-size="16" fill="#ADB5BD">A hook records what elvis</text>
+    <text x="72" y="250" font-size="16" fill="#ADB5BD">already reports in the file.</text>
+
+    <path d="M376 213 h40 m-10 -9 l10 9 l-10 9" fill="none" stroke="#6E7681" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <rect x="424" y="128" width="352" height="170" rx="14" fill="#E5484D"/>
+    <text x="448" y="160" font-size="13" letter-spacing="1" fill="#FFE3E4">02 / CHECK</text>
+    <text x="448" y="196" font-size="22" font-weight="700" fill="#FFFFFF">Found: no_deep_nesting</text>
+    <text x="448" y="226" font-size="16" fill="#FFECEC">Only what this edit added is</text>
+    <text x="448" y="250" font-size="16" fill="#FFECEC">reported, not old findings.</text>
+
+    <path d="M784 213 h40 m-10 -9 l10 9 l-10 9" fill="none" stroke="#6E7681" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <rect x="832" y="128" width="320" height="170" rx="14" fill="#1E232A" stroke="#30363D"/>
+    <text x="856" y="160" font-size="13" letter-spacing="1" fill="#8B949E">03 / FIX</text>
+    <text x="856" y="196" font-size="22" font-weight="700" fill="#F2F4F7">Flatten the case</text>
+    <text x="856" y="226" font-size="16" fill="#ADB5BD">Rule STY-01 shows how.</text>
+    <text x="856" y="250" font-size="16" fill="#ADB5BD">The file is checked again.</text>
+  </g>
+</svg>
