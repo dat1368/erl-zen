@@ -1,6 +1,6 @@
 ---
 name: erl-zen
-description: Use when writing, editing, refactoring or reviewing Erlang/OTP code or project files (.erl, .hrl, .app.src, rebar.config, erlang.mk, sys.config, elvis.config), or when the task involves OTP behaviours (gen_server, gen_statem, supervisor, application), supervision trees, processes, messages, links and monitors, ETS or Mnesia, distributed Erlang, performance of BEAM code, EUnit or Common Test suites, Dialyzer, xref, elvis or rebar3 setup, debugging Erlang crashes, crash dumps, mailbox growth or memory leaks, or choosing which OTP-version features (maybe, sigils, json, tprof) are safe to use. Also callable as /erl-zen.
+description: Use when writing, editing, refactoring or reviewing Erlang/OTP code or project files (.erl, .hrl, .app.src, rebar.config, erlang.mk, sys.config, elvis.config), or when the task involves OTP behaviours (gen_server, gen_statem, supervisor, application), supervision trees, processes, messages, links and monitors, ETS or Mnesia, distributed Erlang, performance of BEAM code, EUnit or Common Test suites, Dialyzer, xref, elvis or rebar3 setup, debugging Erlang crashes, crash dumps, mailbox growth or memory leaks, or choosing which OTP-version features (maybe, sigils, json, tprof) are safe to use. Also use for slow or overloaded Erlang nodes, high latency, scheduler or memory problems. Not for Elixir-only code (.ex/.exs). Also callable as /erl-zen.
 ---
 
 # erl-zen
@@ -25,7 +25,7 @@ Repo `AGENTS.md`/`CLAUDE.md`, the repo's `elvis.config`, erlfmt config and neigh
 ## 3. Core rules (always apply)
 
 - STY-01: at most 2 levels of nested `case`/`if`/`receive`/`try`/`fun` in a function body; flatten with function heads, helpers or `maybe`.
-- STY-03: a chain of 2+ fallible `{ok, _}`/`{error, _}` steps uses `maybe` with `?=`. OTP 25: `-feature(maybe_expr, enable).` plus runtime flag `-enable-feature maybe_expr`; OTP 26: attribute only; OTP 27+: on by default. Use only when the detected OTP allows it; never below 25.
+- STY-03: a chain of 2+ fallible `{ok, _}`/`{error, _}` steps uses `maybe` with `?=`. OTP 27+: freely; OTP 25-26: only if the repo already enables `maybe_expr`, never add the feature attribute or flag yourself; below 25: never (VER-02).
 - STY-02: pattern match in function heads instead of `case` on an argument.
 - STY-04: `if` only for up to 3 guard branches; no `true ->` ladders.
 - STY-05: functions stay within 30 lines; split before adding branches.
@@ -50,7 +50,7 @@ Read only the files the task touches. Several can apply at once.
 
 ## 5. Hook findings
 
-The plugin hooks lint each edited `.erl`/`.hrl` with elvis (edit hook) and compile plus xref the project when the turn ends (build hook; Dialyzer only with `ERL_ZEN_DIALYZER=1` and an existing PLT; tests never run). Elvis 6.0.0 or newer is required; the default config is `${CLAUDE_PLUGIN_ROOT}/config/elvis.config`, and the repo's own `elvis.config` replaces it. Hooks are disabled per run with `ERL_ZEN_DISABLE_ELVIS=1` and `ERL_ZEN_DISABLE_BUILD=1`; TL-10 lists every variable.
+The plugin hooks lint each edited `.erl`/`.hrl` with elvis and, when the turn ends, compile the project and run xref when configured (`xref_checks` / erlang.mk xref target); Dialyzer only with `ERL_ZEN_DIALYZER=1` and an existing PLT; tests never run. Elvis 6.0.0 or newer is required. The repo's `elvis.config` replaces the plugin default. Set `ERL_ZEN_DISABLE_ELVIS=1` / `ERL_ZEN_DISABLE_BUILD=1` in the Claude Code process environment before starting it to turn a hook off; TL-10 lists every variable.
 
 - Fix findings your change introduced.
 - Never add `-elvis(...)` suppression attributes and never edit `elvis.config` unless the user asks.
@@ -59,6 +59,8 @@ The plugin hooks lint each edited `.erl`/`.hrl` with elvis (edit hook) and compi
 
 ## 6. Before saying done
 
-1. If the hooks are not active, run elvis by hand on each changed `.erl`/`.hrl` file (TL-05, `references/tooling.md`).
+1. If the hooks are not active, run elvis by hand on each changed `.erl`/`.hrl` file (TL-05, `references/tooling.md`). Default config: the plugin's `config/elvis.config` (two directories above this SKILL.md; `${CLAUDE_PLUGIN_ROOT}/config/elvis.config` when that variable is set).
 2. Self-check the diff against section 3 and the rules in the files you read.
 3. Run the narrowest relevant tests, not the whole suite (TST-09, `references/testing.md`).
+
+For review requests, report findings without editing code; use `/erl-zen-review`.

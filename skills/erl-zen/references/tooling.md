@@ -92,7 +92,7 @@ GOOD:
 ```
 
 ### TL-05 Run elvis on a changed file by hand when the hook is not installed
-- **Rule:** From the project root, run `elvis rock --output-format plain --config <config> <file>` on each changed `.erl` or `.hrl` file. Use the repo's `elvis.config` when there is one, otherwise the plugin default `${CLAUDE_PLUGIN_ROOT}/config/elvis.config`. Elvis 6.0.0 or newer is required. Fix what your change introduced; leave pre-existing findings alone.
+- **Rule:** From the project root, run `elvis rock --output-format plain --config <config> <file>` on each changed `.erl` or `.hrl` file. Use the repo's `elvis.config` when there is one, otherwise the plugin's `config/elvis.config` (`${CLAUDE_PLUGIN_ROOT}/config/elvis.config` when that variable is set; the default is two directories above the entry `SKILL.md`). Elvis 6.0.0 or newer is required. Fix what your change introduced; leave pre-existing findings alone.
 - **Why:** The edit hook does this automatically and reports only new findings. Without it the same check is your job before you say you are done. The hook itself uses `--output-format parsable`; `plain` is the readable form for a person. Exit status 1 means findings or a failed run, so compare the findings with the file's state before your edit.
 - **Source:** [elvis_core](https://hexdocs.pm/elvis_core/) (rules and configuration)
 - **Min OTP:** 25
