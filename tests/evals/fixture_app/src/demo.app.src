@@ -1,5 +1,5 @@
 {application, demo, [
-    {description, "erl-zen integration fixture"},
+    {description, "erl-zen eval fixture"},
     {vsn, "0.1.0"},
     {registered, []},
     {mod, {demo_app, []}},

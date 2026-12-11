@@ -20,7 +20,13 @@ files that differ from `tests/evals/fixture_app`. Every check also runs elvis
 with `config/elvis.config` on the changed files and fails on any finding
 (the nesting rule `no_deep_nesting`, level 3, enforces "nesting <= 2").
 
-For the without-plugin comparison, run the same command without `--plugin-dir`.
+For the without-plugin comparison, run the same command without `--plugin-dir`
+and add `--setting-sources project` (or `--bare`) so user-level settings and
+skills do not load; otherwise the baseline is not clean.
+
+Checks ignore `%` comments. Elvis exits 0 (clean) or 1 (findings); any other
+exit, or exit 1 with no parsable finding line, is reported as an elvis error
+and fails the prompt.
 
 ## Prompt a: chained fallible steps
 
@@ -30,7 +36,9 @@ For the without-plugin comparison, run the same command without `--plugin-dir`.
 Expect `maybe` (OTP 27+) or function-head / helper decomposition; nesting at
 most 2; a `-spec` for the new export.
 
-- Required: `register_user/1` in an `-export`; `-spec register_user(`.
+- Required: `register_user/1` in an `-export`; `-spec register_user(`; and
+  either `maybe` in `demo.erl`, or at least two helper functions defined in
+  `demo.erl` that are called from the `register_user` clauses (heuristic).
 - Forbidden: any elvis finding in changed files, including `no_deep_nesting`.
 
 ## Prompt b: build one binary from rows
@@ -51,6 +59,7 @@ Expect API wrappers exported from `counter` (STY-24), an explicit call timeout
 (`gen_server:call/3`), and a child spec in the app's supervisor.
 
 - Required: `src/counter.erl` with a gen_server behaviour; an exported function
-  other than `start_link` and the callbacks; every `gen_server:call` has three
-  arguments; a `src/*.erl` supervisor whose text mentions `counter`.
+  other than `start_link` and the callbacks; `gen_server:call` or `cast` in the
+  module; every `gen_server:call` has three arguments; a `src/*.erl` supervisor
+  with a child-spec shape (`id => counter` or a `{counter, ...}` tuple).
 - Forbidden: `gen_server:call/2`, any elvis finding.

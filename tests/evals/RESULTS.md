@@ -4,8 +4,8 @@
 - Claude Code: 2.1.341
 - Model: `sonnet` alias, `--max-turns 30`, `--permission-mode acceptEdits`
 - OTP: 27; elvis 6.0.0 (elvis_core 6.0.0)
-- One run per prompt, each in a fresh copy of `fixture_app` under `<scratch>`.
-  Single runs, so treat them as a smoke check, not a measurement.
+- Five model runs in total (a with, a without, b, c twice), each in a fresh copy of `fixture_app` under `<scratch>`.
+  Single runs per case, so treat them as a smoke check, not a measurement.
 
 | Prompt | Plugin | check.sh |
 |---|---|---|
@@ -14,7 +14,15 @@
 | c `counter` gen_server | with | PASS (second run, fixture seeded with `demo_app`/`demo_sup`) |
 | a `register_user/1` | without | PASS |
 
+Saved outputs were re-checked with the tightened `check.sh` (elvis errors fail,
+`maybe` or two helpers required for a, child-spec shape required for c): the
+results above are unchanged.
+
 ## Notes
+
+- Open gap: with the plugin, the first (c) run did not add a supervisor on its
+  own; it only did so once the fixture had one to extend. Whether the skill
+  makes the model create a supervisor in an app without one is untested.
 
 - b: one list comprehension of binary segments wrapped in `iolist_to_binary`;
   no `++`, no `lists:flatten`; elvis clean.
