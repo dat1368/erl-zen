@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 400" width="1280" height="400" role="img" aria-label="erl-zen: Claude Code skills and hooks for writing and reviewing Erlang/OTP code">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#15181D"/>
+      <stop offset="1" stop-color="#22272E"/>
+    </linearGradient>
+    <pattern id="dots" width="28" height="28" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.4" fill="#FFFFFF" opacity="0.05"/>
+    </pattern>
+  </defs>
+  <rect width="1280" height="400" rx="28" fill="url(#bg)"/>
+  <rect width="1280" height="400" rx="28" fill="url(#dots)"/>
+  <!-- large faint enso on the right -->
+  <path d="M 1241.4 45 A 165 165 0 1 0 1334.5 130.3" fill="none" stroke="#E5484D" stroke-width="24" stroke-linecap="round" opacity="0.12"/>
+  <!-- icon -->
+  <g transform="translate(96,72)">
+    <rect width="256" height="256" rx="56" fill="#0F1216" stroke="#2D333B" stroke-width="2"/>
+    <path d="M 160.8 37.8 A 96 96 0 1 0 215 87.4" fill="none" stroke="#E5484D" stroke-width="14" stroke-linecap="round"/>
+    <path d="M 113.4 45.3 A 84 84 0 0 0 49.1 99.3" fill="none" stroke="#E5484D" stroke-width="5" stroke-linecap="round" opacity="0.55"/>
+    <text x="128" y="149" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="60" font-weight="700" fill="#F2F4F7">{ }</text>
+    <circle cx="128" cy="128" r="6" fill="#E5484D"/>
+  </g>
+  <!-- text -->
+  <text x="410" y="178" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="88" font-weight="800" fill="#F2F4F7" letter-spacing="-2">erl-zen</text>
+  <text x="414" y="232" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="30" fill="#ADB5BD">Claude Code skills and hooks for writing</text>
+  <text x="414" y="272" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="30" fill="#ADB5BD">and reviewing Erlang/OTP code</text>
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="20" fill="#F2F4F7">
+    <rect x="414" y="300" width="132" height="38" rx="19" fill="#2D333B"/><text x="480" y="326" text-anchor="middle">OTP 25+</text>
+    <rect x="558" y="300" width="132" height="38" rx="19" fill="#2D333B"/><text x="624" y="326" text-anchor="middle">rebar3</text>
+    <rect x="702" y="300" width="132" height="38" rx="19" fill="#2D333B"/><text x="768" y="326" text-anchor="middle">elvis</text>
+    <rect x="846" y="300" width="160" height="38" rx="19" fill="#2D333B"/><text x="926" y="326" text-anchor="middle">137 rules</text>
+  </g>
+</svg>

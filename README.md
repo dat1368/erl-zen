@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/banner.svg" alt="erl-zen: Claude Code skills and hooks for writing and reviewing Erlang/OTP code" width="100%"></p>
+
 # erl-zen
 
 erl-zen is a set of Erlang skills for Claude Code. One skill helps Claude write Erlang/OTP code, the other reviews Erlang changes. The rules are short and have IDs, thresholds and sources. Two hooks check edited files with elvis and check that the project still builds at the end of a turn.
