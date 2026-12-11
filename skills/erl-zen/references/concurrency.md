@@ -24,6 +24,7 @@ loop(State) ->
 
 GOOD:
 ```erlang
+%% See OTP-01 for system messages and the parent's exit; this loop omits them.
 -spec start_link() -> {ok, pid()}.
 start_link() -> proc_lib:start_link(?MODULE, init, [self()]).
 
@@ -289,8 +290,8 @@ incr(Tab, Key) ->
 ```
 
 ### CON-11 Reply to an alias so a late reply cannot reach the caller
-- **Rule:** In a hand-written request/reply, create the reply address with `monitor(process, Pid, [{alias, reply_demonitor}])` and have the server send the reply to that alias (`Alias ! {reply, Alias, R}`). After a timeout, call `demonitor(Ref, [flush])` to deactivate the alias.
-- **Why:** Messages sent to a deactivated alias are dropped before they reach the mailbox, so a reply that arrives after the timeout never pollutes it. Aliases are OTP 24+, and since OTP 24 `gen_server:call` uses them itself (see OTP-09). Both nodes must run OTP 24 or later.
+- **Rule:** In a hand-written request/reply, create the reply address with `monitor(process, Pid, [{alias, reply_demonitor}])` and have the server send the reply to that alias (`Alias ! {reply, Alias, R}`). After a timeout, call `demonitor(Alias, [flush])` to deactivate the alias, then flush a reply that may have arrived just before with a zero-timeout `receive`.
+- **Why:** Messages sent to a deactivated alias are dropped before they reach the mailbox, so a reply that arrives after `demonitor` cannot pollute it; one that arrived just before is removed by the zero-timeout `receive` (as in VER-12). Aliases are OTP 24+, and since OTP 24 `gen_server:call` uses them itself (see OTP-09). Both nodes must run OTP 24 or later.
 - **Source:** [Reference Manual: Processes](https://www.erlang.org/doc/system/ref_man_processes.html) (Process Aliases)
 - **Min OTP:** 25
 - **Elvis:** not lintable
@@ -314,13 +315,16 @@ call(Pid, Req) ->
     receive
         {reply, Alias, R} -> {ok, R};
         {'DOWN', Alias, process, Pid, Why} -> {error, Why}
-    after 5000 -> demonitor(Alias, [flush]), {error, timeout}
+    after 5000 ->
+        demonitor(Alias, [flush]),
+        receive {reply, Alias, _} -> ok after 0 -> ok end,
+        {error, timeout}
     end.
 ```
 
 ### CON-12 Know when a send is silently dropped
 - **Rule:** Do not treat `Pid ! Msg` as proof of delivery. If the sender needs to know the message was handled, ask for a reply or acknowledgement and monitor the receiver. When a registered name may legitimately be absent, handle the `badarg` (crashing on a wrong name is often the right outcome).
-- **Why:** A send to a pid whose process is gone, local or remote, succeeds and the message is dropped. A send to a registered name that does not exist raises `badarg`, (a failure only for names, not pids). Signals sent over distribution can be lost if the connection goes down.
+- **Why:** A send to a pid whose process is gone, local or remote, succeeds and the message is dropped. A send to a registered name that does not exist raises `badarg` (a failure only for names, not pids). Signals sent over distribution can be lost if the connection goes down.
 - **Source:** [Reference Manual: Processes](https://www.erlang.org/doc/system/ref_man_processes.html) (Delivery of Signals)
 - **Min OTP:** 25
 - **Elvis:** not lintable

@@ -248,10 +248,14 @@ handle_call({query, Q}, From, #{jobs := Jobs} = State) when map_size(Jobs) < 50 
 handle_call({query, _Q}, _From, State) ->
     {reply, {error, busy}, State}.
 
-handle_info({'DOWN', Ref, process, _, Why}, #{jobs := Jobs} = State) ->
+handle_info({'DOWN', Ref, process, _, Why}, #{jobs := Jobs} = State)
+  when is_map_key(Ref, Jobs) ->
     {From, Rest} = maps:take(Ref, Jobs),
     Why =:= normal orelse gen_server:reply(From, {error, Why}),
-    {noreply, State#{jobs := Rest}}.
+    {noreply, State#{jobs := Rest}};
+handle_info(Info, State) ->
+    logger:warning("unexpected message: ~p", [Info]),
+    {noreply, State}.
 ```
 
 ### OTP-11 End `handle_info` with a catch-all clause that logs

@@ -29,7 +29,7 @@ add_42([H | T]) -> [H + 42 | add_42(T)];
 add_42([]) -> [].
 ```
 
-### EFF-02 Myth: `++` is fine with a short left operand
+### EFF-02 Myth: `++` is always bad
 - **Rule:** Use `++` only with a short left operand, such as `[X] ++ Acc` or a fixed prefix. Never put a result that grows with the input on its left side.
 - **Why:** `++` copies only its left operand. A short left side costs a constant, while a growing left side makes the loop quadratic. The compiler rewrites `[H] ++ Acc` to `[H | Acc]`, so the two are equivalent.
 - **When this matters:** Recursive or looping code that joins lists, and reviews that flag every `++` on sight.
@@ -465,11 +465,21 @@ handle(_Request) -> ok.
 GOOD:
 ```erlang
 handle_all([], _Max) -> ok;
-handle_all(Requests, Max) ->
-    Batch = lists:sublist(Requests, Max),
+handle_all(Requests, Max) when is_integer(Max), Max > 0 ->
+    {Batch, Rest} = lists:split(min(Max, length(Requests)), Requests),
     Refs = [element(2, spawn_monitor(fun() -> handle(R) end)) || R <- Batch],
-    [receive {'DOWN', Ref, process, _, _} -> ok end || Ref <- Refs],
-    handle_all(lists:nthtail(length(Batch), Requests), Max).
+    case wait_all(Refs) of
+        ok -> handle_all(Rest, Max);
+        {error, timeout} = Error -> Error
+    end.
+
+wait_all([]) -> ok;
+wait_all([Ref | Refs]) ->
+    receive
+        {'DOWN', Ref, process, _, _} -> wait_all(Refs)
+    after 30000 ->
+        {error, timeout}
+    end.
 
 handle(_Request) -> ok.
 ```
