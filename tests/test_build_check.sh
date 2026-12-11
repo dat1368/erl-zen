@@ -20,7 +20,7 @@ setup() {
   unset ERL_ZEN_DISABLE_BUILD ERL_ZEN_DIALYZER ERL_ZEN_BUILD_TIMEOUT
   unset STUB_COMPILE_OUT STUB_COMPILE_EXIT STUB_XREF_OUT STUB_XREF_EXIT
   unset STUB_DIALYZER_OUT STUB_DIALYZER_EXIT STUB_ALL_OUT STUB_ALL_EXIT
-  unset STUB_DIALYZE_OUT STUB_DIALYZE_EXIT STUB_MAKE_HAS_XREF STUB_SLEEP
+  unset STUB_DIALYZE_OUT STUB_DIALYZE_EXIT STUB_SLEEP
   unset STUB_FAIL_DIR BUILD_STUB_CWD
   : > "$BUILD_STUB_LOG"
   ED="$ERL_ZEN_CACHE/s1/edited"
@@ -105,7 +105,7 @@ test_xref_only_when_configured() {
   assert_contains "$_err" "(rebar3 xref)" "tool step"
 }
 
-test_erlangmk_xref() {
+test_erlangmk_compile_only() {
   setup
   rm "$T/proj/rebar.config"
   mk_erlangmk "$T/proj"
@@ -113,12 +113,9 @@ test_erlangmk_xref() {
   export STUB_XREF_EXIT=1
   export STUB_XREF_OUT="$(out x "a:foo/0 calls undefined function b:bar/0")"
   hook
-  assert_eq 2 "$_rc" "exit"
-  assert_contains "$(log)" "-n xref" "probe"
-  export STUB_MAKE_HAS_XREF=2
-  : > "$BUILD_STUB_LOG"
-  hook
-  assert_eq 0 "$_rc" "no xref target"
+  assert_eq 0 "$_rc" "exit"
+  assert_not_contains "$(log)" "xref" "no xref probe or run"
+  assert_eq "" "$(cat "$ED")" "edited cleared"
 }
 
 test_xref_unrelated_module_passes() {
@@ -235,9 +232,9 @@ test_fallback_tail_strips_ansi() {
   export STUB_COMPILE_EXIT=1
   export STUB_COMPILE_OUT="$(out c "$(printf '\033[0;31m===> Config failed\033[0m')")"
   hook
-  assert_eq 2 "$_rc" "exit"
-  assert_contains "$_err" "===> Config failed" "tail kept"
-  assert_not_contains "$_err" $'\033' "no ANSI escapes"
+  assert_eq 0 "$_rc" "no file:line: not blocking"
+  assert_contains "$_out" "===> Config failed" "tail kept in note"
+  assert_not_contains "$_out" $'\033' "no ANSI escapes"
 }
 
 test_findings_capped_at_20() {
@@ -317,8 +314,9 @@ test_loop_cap() {
   hook true
   assert_eq 0 "$_rc" "fourth"
   assert_contains "$_out" "gave up" "message"
+  edit "$T/proj/src/a.erl"
   hook false
-  assert_eq 2 "$_rc" "fresh turn resets"
+  assert_eq 2 "$_rc" "fresh turn with a new edit resets"
 }
 
 test_success_clears_edited() {
@@ -512,4 +510,99 @@ test_notes_join_blocking_report() {
   assert_contains "$_err" "rebar3 crashed in $T/proj" "note in stderr"
 }
 
+test_give_up_then_new_turn_without_edits_passes() {
+  setup
+  edit "$T/proj/src/a.erl"
+  export STUB_COMPILE_EXIT=1
+  export STUB_COMPILE_OUT="$(out c "src/a.erl:3:1: boom")"
+  local codes="" a
+  for a in false true true true; do
+    hook "$a"
+    codes="$codes$_rc,"
+  done
+  assert_eq "2,2,2,0," "$codes" "blocks 3 times then gives up"
+  assert_contains "$_out" "gave up" "give-up note"
+  assert_eq "" "$(cat "$ED")" "edited cleared on give-up"
+  : > "$BUILD_STUB_LOG"
+  hook false
+  assert_eq 0 "$_rc" "new turn, no new edit, after giving up"
+  assert_eq "" "$(log)" "no build ran"
+  edit "$T/proj/src/a.erl"
+  hook false
+  assert_eq 2 "$_rc" "a new edit is checked again"
+}
+
+test_fetch_failure_without_file_line_does_not_block() {
+  setup
+  edit "$T/proj/src/a.erl"
+  export STUB_COMPILE_EXIT=1
+  export STUB_COMPILE_OUT="$(out c "===> Failed to fetch dep foo")"
+  hook false
+  assert_eq 0 "$_rc" "exit"
+  assert_contains "$_out" "Failed to fetch dep foo" "tail in note"
+  assert_contains "$_out" "no file:line" "note says why"
+  assert_eq "" "$(cat "$ED")" "edited cleared"
+  hook true
+  assert_eq 0 "$_rc" "stop_hook_active path"
+  hook false
+  assert_eq 0 "$_rc" "next turn"
+}
+
+test_no_output_failure_does_not_block() {
+  setup
+  edit "$T/proj/src/a.erl"
+  export STUB_COMPILE_EXIT=1
+  hook
+  assert_eq 0 "$_rc" "exit"
+  assert_contains "$_out" "exit 1" "note"
+}
+
+test_one_time_budget_for_all_roots() {
+  setup
+  mkdir -p "$T/p2/src"
+  : > "$T/p2/rebar.config"
+  edit "$T/proj/src/a.erl" "$T/p2/src/b.erl"
+  export STUB_SLEEP=2 ERL_ZEN_BUILD_TIMEOUT=3
+  hook
+  assert_eq 0 "$_rc" "exit"
+  assert_contains "$_out" "timed out in $T/p2" "second root gets only the rest"
+  assert_not_contains "$(cat "$ED")" "a.erl" "first root passed"
+  assert_contains "$(cat "$ED")" "b.erl" "timed-out root kept"
+}
+
+test_budget_used_up_skips_remaining_steps() {
+  setup
+  mkdir -p "$T/p2/src"
+  : > "$T/p2/rebar.config"
+  edit "$T/proj/src/a.erl" "$T/p2/src/b.erl"
+  export STUB_SLEEP=3 ERL_ZEN_BUILD_TIMEOUT=2
+  hook
+  assert_eq 0 "$_rc" "exit"
+  assert_eq 1 "$(log | wc -l | tr -d ' ')" "only one step ran"
+  assert_contains "$_out" "skipped $T/p2" "skip note"
+  assert_contains "$(cat "$ED")" "b.erl" "skipped root kept"
+}
+
+test_rich_box_header_in_source_line() {
+  setup
+  edit "$T/proj/src/a.erl"
+  export STUB_COMPILE_EXIT=1
+  local t
+  t="===> Compiling src/old.erl
+    ┌─ src/old.erl:
+    │
+  5 │  foo(X) -> ok.
+    │      ╰── Warning: variable 'X' is unused
+
+===> Compiling src/a.erl failed
+    ┌─ src/a.erl:
+    │
+  9 │  f() -> \"┌─ \" ++ .
+    │                   ╰── syntax error before: '.'"
+  export STUB_COMPILE_OUT="$(out c "$t")"
+  hook
+  assert_eq 2 "$_rc" "exit"
+  assert_contains "$_err" "src/a.erl:9: syntax error before: '.'" "error kept"
+  assert_not_contains "$_err" "old.erl" "unedited warning dropped"
+}
 run_tests

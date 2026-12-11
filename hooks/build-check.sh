@@ -1,8 +1,9 @@
 #!/bin/bash
 # erl-zen end-of-turn build check. Usage: build-check.sh, Stop/SubagentStop JSON on stdin.
 # Compiles (plus xref, opt-in dialyzer) the projects whose Erlang files were
-# edited this session. Errors in the edited code: exit 2 + stderr, so Claude
-# fixes them. Never blocks on timeouts, missing tools or after 3 attempts.
+# edited this session. Errors with a file:line: exit 2 + stderr, so Claude
+# fixes them. Never blocks on timeouts, missing tools, failures with no
+# file:line (deps, network, config) or after 3 attempts in one turn.
 
 here="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck source=lib.sh
@@ -40,11 +41,17 @@ case "$count" in ''|*[!0-9]*) count=0 ;; esac
 count=$((count + 1))
 printf '%s\n' "$count" > "$cache/stop-count" 2>/dev/null || exit 0
 if [ "$count" -gt 3 ]; then
+  # Stop for this turn: forget these edits, so a later turn with no new edits
+  # does not block again.
+  : > "$edited"
   system_message "erl-zen: build check gave up after 3 attempts"
   exit 0
 fi
 
 secs="${ERL_ZEN_BUILD_TIMEOUT:-120}"
+case "$secs" in ''|*[!0-9]*) secs=120 ;; esac
+# One deadline for the whole run: every step gets the seconds that are left.
+start=$SECONDS
 
 # build_root <file>: outermost dir (up to the git toplevel) holding a
 # rebar.config or erlang.mk, so an umbrella app builds from the umbrella root;
@@ -86,7 +93,7 @@ strip_ansi() {
 }
 
 # compile_filter <mode> <rels-file> <out-file>: out-file is ANSI-free. Reads
-# classic `file:N: message` lines and rebar3 rich boxes (`┌─ file:`, a
+# classic `file:N: message` lines and rebar3 rich boxes (`  ┌─ file:`, a
 # `N │` gutter line, a `╰── message` marker; several markers per box) and
 # prints `file:N: message`. Mode fail keeps every finding, except warnings of
 # files that were not edited; mode ok keeps only warnings of edited files.
@@ -96,14 +103,16 @@ compile_filter() {
     FNR == NR { if ($0 != "") rel[++n] = $0; next }
     {
       cand = ""
-      if (index($0, top) > 0) {
-        file = substr($0, index($0, top) + length(top))
-        sub(/[ \t]*$/, "", file); sub(/:$/, "", file); sub(/^\.\//, "", file)
-        ln = 0
-        next
-      }
+      # Gutter first: a source line may itself contain the box header.
       if (match($0, /^ *[0-9]+ /) && index($0, bar) == RLENGTH + 1) {
         ln = substr($0, 1, RLENGTH) + 0
+        next
+      }
+      # Header: rebar3 prints leading spaces, then the corner.
+      if (match($0, /^ +/) && substr($0, RLENGTH + 1, length(top)) == top) {
+        file = substr($0, RLENGTH + 1 + length(top))
+        sub(/[ \t]*$/, "", file); sub(/:$/, "", file); sub(/^\.\//, "", file)
+        ln = 0
         next
       }
       if (index($0, mark) > 0) {
@@ -145,15 +154,19 @@ mention_filter() {
     }' "$1" "$2"
 }
 
-# run_step <root> <cmd...>: output in $tmp.out; returns the exit code.
+# run_step <root> <cmd...>: output in $tmp.out; returns the exit code, or
+# 125 without running when the time budget is used up.
 run_step() {
-  local root="$1"
+  local root="$1" left
   shift
-  (cd "$root" && run_with_timeout "$secs" "$@") > "$tmp.out" 2>&1
+  left=$((secs - (SECONDS - start)))
+  [ "$left" -gt 0 ] || return 125
+  (cd "$root" && run_with_timeout "$left" "$@") > "$tmp.out" 2>&1
 }
 
 # check_root <root>: appends to $tmp.report on findings. Returns 0 clean,
-# 1 findings, 2 timeout, 3 tool missing, 4 tool crashed (exit 127).
+# 1 findings, 2 timeout, 3 tool missing, 4 tool crashed (exit 127), 5 failed
+# with no file:line finding (note in $tmp.nofind), 6 time budget used up.
 check_root() {
   local root="$1" tool step rc f rel base plt
   tool="$(build_tool "$root")"
@@ -179,6 +192,7 @@ check_root() {
     shift 2
     run_step "$root" "$@"
     rc=$?
+    [ "$rc" = 125 ] && return 6
     strip_ansi "$tmp.out"
     [ "$rc" = 124 ] && return 2
     if [ "$rc" = 127 ]; then
@@ -189,9 +203,15 @@ check_root() {
     if [ "$mode" = compile ]; then
       if [ "$rc" != 0 ]; then
         compile_filter fail "$tmp.rels" "$tmp.out" > "$tmp.find"
-        # A failure with no file:line lines (broken config, missing dep).
-        [ -s "$tmp.find" ] || tail -n 20 "$tmp.out" > "$tmp.find"
-        [ -s "$tmp.find" ] || echo "(no output, exit $rc)" > "$tmp.find"
+        # A failure with no file:line lines (deps, network, broken config):
+        # Claude can rarely fix it, so it is a note, not a block.
+        if [ ! -s "$tmp.find" ]; then
+          printf '%s failed in %s with no file:line finding (deps, network or config?); not blocking:\n' "$label" "$root" > "$tmp.nofind"
+          tail -n 20 "$tmp.out" > "$tmp.find"
+          [ -s "$tmp.find" ] || echo "(no output, exit $rc)" > "$tmp.find"
+          cat "$tmp.find" >> "$tmp.nofind"
+          return 5
+        fi
       else
         compile_filter ok "$tmp.rels" "$tmp.out" > "$tmp.find"
       fi
@@ -221,13 +241,8 @@ check_root() {
       fi
       ;;
     erlang.mk)
+      # No xref: erlang.mk would fetch xref_runner, and this hook never fetches.
       step "make" compile make || return $?
-      run_step "$root" make -n xref
-      rc=$?
-      [ "$rc" = 124 ] && return 2
-      if [ "$rc" = 0 ]; then
-        step "make xref" mention make xref || return $?
-      fi
       if [ "${ERL_ZEN_DIALYZER:-}" = 1 ] && [ -e "$root/.${root##*/}.plt" ]; then
         step "make dialyze" mention make dialyze || return $?
       fi
@@ -259,12 +274,17 @@ while IFS= read -r root; do
       printf '%s\n' "$root" >> "$tmp.done"
       notes="$notes$(printf 'erl-zen: build tool not found for %s; skipping.\n' "$root")"$'\n' ;;
     4) notes="$notes$(printf 'erl-zen: '; cat "$tmp.crash")"$'\n' ;;
+    5)
+      printf '%s\n' "$root" >> "$tmp.done"
+      notes="$notes$(printf 'erl-zen: '; cat "$tmp.nofind")"$'\n' ;;
+    6) notes="$notes$(printf 'erl-zen: build check time budget (%ss) used up; skipped %s.\n' "$secs" "$root")"$'\n' ;;
   esac
 done <<EOF2
 $roots
 EOF2
 
-# Drop edited entries of roots that passed (or are not buildable).
+# Drop edited entries of roots that passed, are not buildable, or failed
+# with no file:line.
 : > "$tmp.keep"
 while IFS= read -r f || [ -n "$f" ]; do
   [ -n "$f" ] || continue

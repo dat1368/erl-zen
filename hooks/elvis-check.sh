@@ -22,6 +22,12 @@ case "$file" in
   /*) ;;
   *) cwd="$(json_get "$input" cwd)"; file="${cwd:-$PWD}/$file" ;;
 esac
+# Only files this hook lints or records; skip everything else before any
+# filesystem walk, cache or git call.
+case "$file" in
+  *.erl|*.hrl|*.app.src|*/rebar.config) ;;
+  *) exit 0 ;;
+esac
 
 root="$(project_root "$file")"
 rel="${file#"$root"/}"

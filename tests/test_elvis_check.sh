@@ -44,6 +44,9 @@ test_non_erl_skipped() {
   hook post s1 "$T/proj/README.md"
   assert_eq 0 "$_rc" "exit"
   assert_eq "" "$_err" "stderr empty"
+  hook pre s1 "$T/proj/README.md"
+  assert_eq 0 "$_rc" "pre exit"
+  assert_eq "" "$(ls "$ERL_ZEN_CACHE" 2>/dev/null)" "no cache dir made"
 }
 
 test_new_violation_reported() {

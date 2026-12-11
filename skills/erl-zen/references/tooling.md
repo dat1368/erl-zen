@@ -204,7 +204,7 @@ ERL_ZEN_DIALYZER          unset               1 adds Dialyzer to the build check
 ERL_ZEN_ELVIS             elvis               elvis executable to run
 ERL_ZEN_CACHE             ~/.cache/erl-zen    per-session state (baselines, edited files)
 ERL_ZEN_ELVIS_TIMEOUT     5                   seconds per elvis run, then the file is skipped
-ERL_ZEN_BUILD_TIMEOUT     120                 seconds per build step, then the check is skipped
+ERL_ZEN_BUILD_TIMEOUT     120                 seconds for the whole build check, then the rest is skipped
 ```
 
-What the build check does: it runs when the turn ends (`Stop`), only if an `.erl`, `.hrl`, `.app.src` or `rebar.config` file was edited. It compiles the project; runs xref when rebar.config sets `xref_checks` (rebar3) or `make xref` exists (erlang.mk); runs Dialyzer only with `ERL_ZEN_DIALYZER=1` and an existing PLT; and never runs tests. After 3 consecutive failed attempts it gives up with a note.
+What the build check does: it runs when the turn ends (`Stop`), only if an `.erl`, `.hrl`, `.app.src` or `rebar.config` file was edited. It compiles the project; runs xref only for rebar3 when rebar.config sets `xref_checks` (erlang.mk projects are compiled only, since `make xref` would fetch a tool); runs Dialyzer only with `ERL_ZEN_DIALYZER=1` and an existing PLT; and never runs tests. It blocks at most 3 times per turn; after that, or when the failure has no `file:line` (deps, network, config), it only leaves a note. One 120 s budget covers the whole check.
