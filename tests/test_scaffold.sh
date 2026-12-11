@@ -35,4 +35,18 @@ test_skill_ids_exist() {
   [ "$n" -gt 0 ] || assert_eq "some" "none" "SKILL.md mentions rule IDs"
 }
 
+REVIEW=skills/erl-zen-review/SKILL.md
+test_review_exists()      { assert_exit 0 "review SKILL.md exists" -- test -f "$REVIEW"; }
+test_review_manual_only() { assert_exit 0 "review is manual-only" -- grep -qx 'disable-model-invocation: true' "$REVIEW"; }
+test_review_under_150()   { assert_exit 0 "review SKILL.md < 150 lines" -- test "$(wc -l < "$REVIEW" 2>/dev/null || echo 999)" -lt 150; }
+test_review_ids_exist() {
+  local id missing="" n=0
+  for id in $(grep -oE "\b[A-Z]{2,3}-[0-9]{2}\b" "$REVIEW" 2>/dev/null | sort -u); do
+    n=$((n + 1))
+    grep -q "^### $id " "$REFS"/*.md || missing="$missing $id"
+  done
+  assert_eq "" "$missing" "every review rule ID exists"
+  [ "$n" -gt 0 ] || assert_eq "some" "none" "review mentions rule IDs"
+}
+
 run_tests
