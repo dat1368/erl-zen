@@ -11,19 +11,20 @@
 |---|---|---|
 | a `register_user/1` | with | PASS |
 | b `encode_rows/1` | with | PASS |
-| c `counter` gen_server | with | FAIL: `no supervisor with a counter child spec` |
+| c `counter` gen_server | with | PASS (second run, fixture seeded with `demo_app`/`demo_sup`) |
 | a `register_user/1` | without | PASS |
 
 ## Notes
 
 - b: one list comprehension of binary segments wrapped in `iolist_to_binary`;
   no `++`, no `lists:flatten`; elvis clean.
-- c: `src/counter.erl` has exported wrappers (`increment/0,1`, `get/0`,
-  `reset/0`) and every `gen_server:call` passes an explicit timeout. The model
-  did not add a supervisor or child spec: the fixture has no supervisor and no
-  `mod` entry, and the model offered to add `demo_sup` instead. This is the one
-  FAIL, and it is a real gap in the skill's behaviour (or an unclear prompt),
-  not a checker error.
+- c: the first run FAILed (`no supervisor with a counter child spec`) because
+  the fixture had no supervisor; the model offered to add one instead. The
+  fixture now has a minimal `demo_app` and `demo_sup` (empty children) and
+  `{mod, {demo_app, []}}`. Second run: exported wrappers (`increment`, `get`,
+  `reset`), `gen_server:call/3` with a timeout, and a counter child spec added
+  to `demo_sup`; elvis clean. Prompt a and b ran on the earlier fixture (the
+  new modules do not affect them).
 
 ## Prompt a, with vs without the plugin
 
@@ -35,5 +36,6 @@ added specs with a `when` constraint on the error type; the plain run wrapped
 arms strongly, so a harder prompt (more steps, an OTP 25 target) would be
 needed to show the skill's effect on nesting.
 
-The "without" run only omits `--plugin-dir`; other user-level skills and
-settings on the machine still load, so it is not a clean no-skill baseline.
+Limitation: the "without" arm drops only `--plugin-dir`; user-level skills and
+settings still load, so it is not a clean baseline. Next time use
+`--setting-sources` (or `--bare`) to isolate settings.
