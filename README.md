@@ -5,9 +5,9 @@ erl-zen is a set of Erlang skills for Claude Code. One skill helps Claude write 
 ## Requirements
 
 - macOS and Linux. Hooks are bash scripts; Windows is not supported.
-- Hooks need `bash`, `git`, and the `elvis` CLI on `PATH` (elvis 6.0.0 or newer). Without elvis the elvis hook is skipped (with a one-time note); the skill still works.
+- Hooks need `bash`, `git`, and the `elvis` CLI on `PATH` (elvis 6.0.0 or newer; elvis 6 needs OTP 27 or newer). Without elvis the elvis hook is skipped (with a one-time note); the skill still works.
 - Build tools: rebar3 and erlang.mk.
-- OTP 25 or newer.
+- OTP 25 or newer for the skills; OTP 27 or newer for the hooks (elvis 6).
 - Claude Code only.
 
 ## Install
@@ -73,6 +73,7 @@ No command is needed. Claude loads the `erl-zen` skill by itself when you write,
 
 - `/erl-zen:erl-zen` runs the skill by hand (`/erl-zen` when installed with `npx skills add`).
 - `/erl-zen:erl-zen-review [branch | commit range | PR number/URL]` reviews a diff against the rules and lists findings with rule IDs. It only reads; it never edits files or posts comments. It runs only when you call it (`/erl-zen-review` when installed with `npx skills add`).
+- Headless use (`claude -p`) of the review skill with `--plugin-dir <plugin dir>` also needs `--add-dir <plugin dir>`, so it can read the references.
 
 ## Hooks
 
@@ -98,7 +99,7 @@ Add the `export` line to your shell profile to keep it.
 
 ### Build check at end of turn
 
-Runs when Claude finishes a turn (`Stop` only), and only if an `.erl`, `.hrl`, `.app.src` or `rebar.config` file was edited. It compiles the project and runs xref (rebar3: only when `xref_checks` is set in `rebar.config`; erlang.mk: only when an `xref` target exists). Dialyzer runs only with `ERL_ZEN_DIALYZER=1` and an existing PLT; the hook never builds a PLT. It never runs tests. Failures are reported to Claude so it can fix them; the hook blocks at most 3 times per turn, then gives up with a note. A missing build tool or a timeout never blocks.
+Runs when Claude finishes a turn (`Stop` only), and only if an `.erl`, `.hrl`, `.app.src` or `rebar.config` file was edited. It compiles the project and, for rebar3, runs xref when `xref_checks` is set in `rebar.config`. erlang.mk projects are compiled only (`make xref` would fetch a tool, and the hook never fetches). Dialyzer runs only with `ERL_ZEN_DIALYZER=1` and an existing PLT; the hook never builds a PLT. It never runs tests. Failures with a `file:line` are reported to Claude so it can fix them. The hook blocks at most 3 times per turn; after that, or when the failure has no `file:line` (deps, network, config), it only leaves a note. One 120 s budget (`ERL_ZEN_BUILD_TIMEOUT`) covers the whole check; steps left when it runs out are skipped with a note. A missing build tool or a timeout never blocks.
 
 ### Turning hooks off and tuning them
 
@@ -112,7 +113,7 @@ Set these in the environment Claude Code is started with; the hooks read nothing
 | `ERL_ZEN_ELVIS` | `elvis` | elvis executable to run |
 | `ERL_ZEN_CACHE` | `~/.cache/erl-zen` | per-session state (baselines, edited files) |
 | `ERL_ZEN_ELVIS_TIMEOUT` | `5` | seconds per elvis run, then the file is skipped |
-| `ERL_ZEN_BUILD_TIMEOUT` | `120` | seconds per build step, then the check is skipped |
+| `ERL_ZEN_BUILD_TIMEOUT` | `120` | seconds for the whole build check, then the remaining steps are skipped |
 
 To turn everything off, disable the plugin from `/plugin`.
 
@@ -122,7 +123,7 @@ Project settings win over the plugin defaults: the repo's `elvis.config`, `CLAUD
 
 ## OTP versions
 
-Rule content covers OTP 25 and newer. `references/otp-versions.md` lists the first OTP release of each feature, so Claude only uses what the project's target OTP supports. The target is read from `minimum_otp_vsn`, `.tool-versions`, `.erlang-version` or the CI config. Tested locally with OTP 27 and 28. The default elvis config targets the current `elvis_core`. Hook enforcement needs an elvis that runs on the host OTP; projects on an older OTP get the skill's guidance but may not get hook enforcement.
+Rule content covers OTP 25 and newer. `references/otp-versions.md` lists the first OTP release of each feature, so Claude only uses what the project's target OTP supports. The target is read from `minimum_otp_vsn`, `.tool-versions`, `.erlang-version` or the CI config. Tested locally with OTP 27 and 28. The default elvis config targets the current `elvis_core`. Hook enforcement needs OTP 27 or newer on the host (elvis 6); the skill's guidance covers OTP 25 and newer.
 
 ## Rule index
 
