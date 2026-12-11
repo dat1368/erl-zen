@@ -1,10 +1,24 @@
-<p align="center"><img src="assets/banner.svg" alt="erl-zen: Claude Code skills and hooks for writing and reviewing Erlang/OTP code" width="100%"></p>
+<div align="center">
 
-<p align="center"><a href="https://github.com/sponsors/datnguyen-tt"><img src="https://img.shields.io/badge/Sponsor-%E2%99%A5-ea4aaa?logo=githubsponsors&logoColor=white" alt="Sponsor"></a></p>
+<img src="assets/icon.svg" alt="erl-zen logo" width="96" height="96">
 
 # erl-zen
 
-Claude Code skills for writing and reviewing Erlang/OTP code. The rules are short, with IDs, thresholds and sources. Two hooks lint each edit with elvis and check that the project still builds at the end of a turn.
+**Claude Code skills and hooks for writing and reviewing Erlang/OTP code.**
+
+[![Release](https://img.shields.io/github/v/release/dat1368/erl-zen?label=release&color=e5484d)](https://github.com/dat1368/erl-zen/releases/latest)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+[![OTP](https://img.shields.io/badge/OTP-25%2B%20%C2%B7%20hooks%2027%2B-a90533?logo=erlang&logoColor=white)](#requirements)
+[![Claude Code](https://img.shields.io/badge/Claude%20Code-plugin-d97757)](#install)
+[![Sponsor](https://img.shields.io/badge/Sponsor-%E2%99%A5-ea4aaa?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/datnguyen-tt)
+
+[Install](#install) · [Usage](#usage) · [Hooks](#hooks) · [Rule index](#rule-index) · [Releases](https://github.com/dat1368/erl-zen/releases)
+
+</div>
+
+---
+
+The rules are short, with IDs, thresholds and sources. Two hooks lint each edit with elvis and check that the project still builds at the end of a turn.
 
 ## Install
 
