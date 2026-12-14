@@ -68,6 +68,10 @@ test_readme_rule_index_in_sync() {
   assert_eq "$(bash tests/gen_rule_index.sh 2>/dev/null)" "$block" "README rule index matches gen_rule_index.sh"
 }
 
+test_rules_page_in_sync() {
+  assert_eq "$(python3 tests/gen_rules_page.py 2>&1)" "$(cat docs/rules.html 2>/dev/null)" "docs/rules.html matches gen_rules_page.py"
+}
+
 CI=.github/workflows/ci.yml
 test_ci_exists()        { assert_exit 0 "ci.yml exists" -- test -f "$CI"; }
 test_ci_otp_matrix()    { assert_contains "$(grep 'otp:' "$CI" 2>/dev/null)" '"27", "28"' "OTP 27 and 28"; }
