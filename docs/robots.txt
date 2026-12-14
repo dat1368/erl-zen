@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://dat1368.github.io/erl-zen/sitemap.xml

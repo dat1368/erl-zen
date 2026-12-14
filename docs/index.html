@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>erl-zen: Erlang/OTP plugin for Claude Code (skills + elvis and build hooks)</title>
+<meta name="description" content="erl-zen is an open-source Claude Code plugin for Erlang/OTP: 137 rules for writing and reviewing gen_server, supervisor, ETS and OTP code, plus hooks that lint each edit with elvis and check the rebar3 or erlang.mk build.">
+<link rel="canonical" href="https://dat1368.github.io/erl-zen/">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<meta property="og:type" content="website">
+<meta property="og:title" content="erl-zen: Erlang/OTP plugin for Claude Code">
+<meta property="og:description" content="Skills and hooks that help Claude Code write and review Erlang/OTP code.">
+<meta property="og:url" content="https://dat1368.github.io/erl-zen/">
+<meta property="og:image" content="https://raw.githubusercontent.com/dat1368/erl-zen/main/assets/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareSourceCode",
+  "name": "erl-zen",
+  "description": "Claude Code plugin with skills and hooks for writing and reviewing Erlang/OTP code.",
+  "url": "https://dat1368.github.io/erl-zen/",
+  "codeRepository": "https://github.com/dat1368/erl-zen",
+  "programmingLanguage": ["Erlang", "Shell"],
+  "runtimePlatform": "Erlang/OTP",
+  "license": "https://www.apache.org/licenses/LICENSE-2.0",
+  "version": "0.1.0",
+  "keywords": "erlang, otp, beam, claude code, claude code plugin, agent skills, code review, elvis, rebar3"
+}
+</script>
+<style>
+  body { font: 16px/1.6 system-ui, -apple-system, Segoe UI, sans-serif; max-width: 760px; margin: 0 auto; padding: 2rem 1.25rem; color: #1f2328; }
+  h1 { font-size: 2rem; margin-bottom: .25rem; }
+  h2 { margin-top: 2rem; border-bottom: 1px solid #d0d7de; padding-bottom: .25rem; }
+  pre { background: #f6f8fa; padding: .75rem 1rem; overflow-x: auto; border-radius: 6px; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .9em; }
+  a { color: #a90533; }
+  .lead { font-size: 1.15rem; color: #57606a; }
+</style>
+</head>
+<body>
+<header>
+  <h1>erl-zen</h1>
+  <p class="lead">Claude Code skills and hooks for writing and reviewing Erlang/OTP code.</p>
+  <p><a href="https://github.com/dat1368/erl-zen">GitHub</a> · <a href="https://github.com/dat1368/erl-zen/releases">Releases</a> · <a href="https://github.com/dat1368/erl-zen#rule-index">Rule index</a> · Apache-2.0</p>
+</header>
+
+<main>
+<p>erl-zen is a Claude Code plugin that helps Claude write and review Erlang/OTP code: processes, <code>gen_server</code>, supervisors, ETS, error handling, performance and the OTP 27/28 <code>maybe</code> expression. It works with rebar3 and erlang.mk projects on the BEAM.</p>
+
+<h2>Install</h2>
+<p>In Claude Code:</p>
+<pre><code>/plugin marketplace add dat1368/erl-zen
+/plugin install erl-zen@erl-zen</code></pre>
+<p>Skills only: <code>npx skills add dat1368/erl-zen</code>.</p>
+
+<h2>What you get</h2>
+<ul>
+  <li><strong>erl-zen skill</strong>: 137 short rules with IDs (style, efficiency, OTP design, concurrency, distribution, testing, tooling, debugging, OTP versions). Claude loads it by itself when you work on Erlang files.</li>
+  <li><strong>erl-zen-review skill</strong>: <code>/erl-zen:erl-zen-review</code> reviews a branch, commit range or PR and lists findings with rule IDs. Read-only.</li>
+  <li><strong>Lint hook</strong>: runs elvis before and after each edit of a <code>.erl</code> or <code>.hrl</code> file and reports only what the edit added.</li>
+  <li><strong>Build hook</strong>: compiles the project (and runs xref for rebar3) when Claude finishes a turn, and sends <code>file:line</code> errors back to fix.</li>
+</ul>
+
+<h2>FAQ</h2>
+<h3>Does erl-zen work with Elixir?</h3>
+<p>No. It is for Erlang only and does not apply to <code>.ex</code> or <code>.exs</code> files.</p>
+<h3>Which OTP versions does it support?</h3>
+<p>The rules cover OTP 25 and newer, and Claude only uses features your project's target OTP has. The hooks need OTP 27 or newer on the host.</p>
+<h3>Do I need elvis?</h3>
+<p>No. The skills and the build check work without it; elvis only turns on the lint hook.</p>
+</main>
+
+<footer>
+  <p>Full documentation: <a href="https://github.com/dat1368/erl-zen#readme">README on GitHub</a>.</p>
+</footer>
+</body>
+</html>

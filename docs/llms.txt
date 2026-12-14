@@ -1,0 +1,25 @@
+# erl-zen
+
+> Claude Code plugin with skills and hooks for writing and reviewing Erlang/OTP code. Apache-2.0.
+
+erl-zen gives Claude Code 137 short Erlang/OTP rules with IDs (STY, EFF, OTP, CON, DST, TST, TL, DBG, VER), a read-only review skill, an elvis lint hook on each edit, and a build check (rebar3 or erlang.mk) at the end of a turn. Rules cover OTP 25+; hooks need OTP 27+. Erlang only, not Elixir.
+
+Install in Claude Code: `/plugin marketplace add dat1368/erl-zen` then `/plugin install erl-zen@erl-zen`.
+
+## Docs
+
+- [README](https://github.com/dat1368/erl-zen/blob/main/README.md): install, usage, hooks, settings, rule index, FAQ
+- [Main skill](https://github.com/dat1368/erl-zen/blob/main/skills/erl-zen/SKILL.md): when Claude loads it and how rules are applied
+- [Review skill](https://github.com/dat1368/erl-zen/blob/main/skills/erl-zen-review/SKILL.md): diff review with rule IDs
+
+## Rule references
+
+- [OTP design](https://github.com/dat1368/erl-zen/blob/main/skills/erl-zen/references/otp-design.md): gen_server, gen_statem, supervisors
+- [Concurrency](https://github.com/dat1368/erl-zen/blob/main/skills/erl-zen/references/concurrency.md): processes, messages, links, monitors, ETS
+- [Efficiency](https://github.com/dat1368/erl-zen/blob/main/skills/erl-zen/references/efficiency.md): binaries, lists, maps, NIFs, profiling
+- [Style](https://github.com/dat1368/erl-zen/blob/main/skills/erl-zen/references/style.md): nesting, specs, error handling, naming
+- [Distribution](https://github.com/dat1368/erl-zen/blob/main/skills/erl-zen/references/distribution.md): nodes, erpc, pg, netsplits
+- [Testing](https://github.com/dat1368/erl-zen/blob/main/skills/erl-zen/references/testing.md): EUnit, Common Test, PropEr
+- [Debugging](https://github.com/dat1368/erl-zen/blob/main/skills/erl-zen/references/debugging.md): crash dumps, observer, recon
+- [Tooling](https://github.com/dat1368/erl-zen/blob/main/skills/erl-zen/references/tooling.md): rebar3, Dialyzer, xref, elvis, erlfmt
+- [OTP versions](https://github.com/dat1368/erl-zen/blob/main/skills/erl-zen/references/otp-versions.md): which OTP release added each feature
