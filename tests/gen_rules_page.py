@@ -87,7 +87,7 @@ def row(r, fname, prefix, label):
     why = f.get("Why", "")
     lines = [
         '<tr id="%s" data-area="%s" data-text="%s">' % (r["id"], prefix, html.escape(text.lower(), quote=True)),
-        '  <td class="id"><a href="#%s">%s</a></td>' % (r["id"], r["id"]),
+        '  <td class="id"><a href="#%s"><span class="stamp">%s</span></a></td>' % (r["id"], r["id"]),
         '  <td class="rule"><a class="t" href="%s">%s</a>' % (link, inline(r["title"])),
     ]
     if f.get("Rule"):
@@ -141,85 +141,42 @@ TEMPLATE = """<!DOCTYPE html>
 <meta property="og:url" content="https://dat1368.github.io/erl-zen/rules.html">
 <meta property="og:image" content="https://raw.githubusercontent.com/dat1368/erl-zen/main/assets/social-preview.png">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#f3efe6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b0c0f" media="(prefers-color-scheme: dark)">
 <meta name="color-scheme" content="light dark">
-<style>
-:root { --bg: #fff; --soft: #f6f7f9; --surface: #fff; --border: #e3e6ea; --text: #15181d; --muted: #5a6370; --accent: #d1343a; --accent-soft: #fdecec; --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace; }
-@media (prefers-color-scheme: dark) { :root { --bg: #0f1216; --soft: #15191e; --surface: #181c22; --border: #2a3038; --text: #eef1f5; --muted: #9aa4b2; --accent: #ef5a5f; --accent-soft: rgba(239, 90, 95, .12); } }
-* { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
-a { color: inherit; }
-code { font-family: var(--mono); font-size: .86em; background: var(--soft); border: 1px solid var(--border); border-radius: 5px; padding: .05em .35em; }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
-.wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
-.nav { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 85%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-bottom: 1px solid var(--border); }
-.nav .wrap { display: flex; align-items: center; gap: 24px; height: 64px; }
-.brand { display: flex; align-items: center; gap: 10px; font-weight: 700; text-decoration: none; }
-.brand img { width: 28px; height: 28px; border-radius: 7px; }
-.nav-links { margin-left: auto; display: flex; gap: 22px; }
-.nav-links a { text-decoration: none; color: var(--muted); font-size: .94rem; }
-.nav-links a:hover { color: var(--text); }
-header.top { padding: 56px 0 24px; }
-.kicker { font-size: .8rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); margin: 0 0 10px; }
-h1 { font-size: clamp(1.9rem, 4vw, 2.6rem); letter-spacing: -.03em; line-height: 1.1; margin: 0 0 12px; }
-.sub { color: var(--muted); font-size: 1.05rem; max-width: 46em; margin: 0; }
-.tools { position: sticky; top: 64px; z-index: 4; background: var(--bg); padding: 16px 0 12px; border-bottom: 1px solid var(--border); }
-.search { width: 100%; font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 11px 14px; }
-.search:focus { outline: 2px solid var(--accent); outline-offset: 0; }
-.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-.chip { font: 600 .82rem system-ui, sans-serif; color: var(--muted); background: var(--surface); border: 1px solid var(--border); border-radius: 999px; padding: 5px 12px; cursor: pointer; }
-.chip span { opacity: .7; font-weight: 500; }
-.chip[aria-pressed="true"] { color: var(--accent); background: var(--accent-soft); border-color: transparent; }
-.count { color: var(--muted); font-size: .88rem; margin: 10px 0 0; }
-table { width: 100%; border-collapse: collapse; margin: 8px 0 48px; }
-th { text-align: left; font-size: .78rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); padding: 12px 10px; border-bottom: 1px solid var(--border); }
-td { vertical-align: top; padding: 14px 10px; border-bottom: 1px solid var(--border); }
-td.id a { font: 700 .82rem var(--mono); color: var(--accent); text-decoration: none; white-space: nowrap; }
-td.rule .t { font-weight: 600; text-decoration: none; }
-td.rule .t:hover { text-decoration: underline; }
-td.rule p { margin: 4px 0 0; color: var(--muted); font-size: .93rem; }
-td.rule details { margin-top: 6px; font-size: .9rem; color: var(--muted); }
-td.rule summary { cursor: pointer; color: var(--accent); font-weight: 600; font-size: .82rem; }
-td.area, td.otp { white-space: nowrap; color: var(--muted); font-size: .9rem; }
-td.elvis code { font-size: .78em; }
-tr:target td { background: var(--accent-soft); }
-tr[hidden] { display: none; }
-.empty { color: var(--muted); padding: 24px 0; }
-@media (max-width: 760px) {
-  .nav-links a.opt { display: none; }
-  thead { display: none; }
-  table, tbody, tr, td { display: block; width: 100%; }
-  tr { border-bottom: 1px solid var(--border); padding: 12px 0; }
-  td { border: 0; padding: 2px 0; }
-  td.area, td.otp, td.elvis { display: inline-block; width: auto; margin-right: 12px; font-size: .82rem; }
-  td.otp:not(:empty)::before { content: "OTP "; }
-}
-footer { border-top: 1px solid var(--border); padding: 32px 0 44px; color: var(--muted); font-size: .92rem; }
-footer a { text-decoration: none; margin-right: 18px; }
-</style>
+<link rel="preload" href="fonts/instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css">
 </head>
 <body>
+<a class="skip" href="#q">Skip to search</a>
 <header class="nav">
-  <div class="wrap">
-    <a class="brand" href="./"><img src="icon.svg" alt="" width="28" height="28">erl-zen</a>
+  <div class="wrap nav-in">
+    <a class="brand" href="./" aria-label="erl-zen home"><img src="icon.svg" alt="" width="26" height="26"><span>erl-zen</span></a>
     <nav class="nav-links" aria-label="Main">
-      <a class="opt" href="./#features">Features</a>
-      <a href="./">Home</a>
-      <a href="https://github.com/dat1368/erl-zen">GitHub</a>
+      <a href="./#features">Features</a>
+      <a href="./#review">Review</a>
+      <a href="rules.html" aria-current="page">Rules</a>
+      <a href="./#faq">FAQ</a>
     </nav>
+    <a class="gh" href="https://github.com/dat1368/erl-zen">GitHub</a>
   </div>
 </header>
 <main>
-  <header class="top">
+  <header class="page-head">
     <div class="wrap">
-      <p class="kicker">Rule index</p>
-      <h1>All @TOTAL@ Erlang/OTP rules</h1>
-      <p class="sub">Every rule Claude follows with erl-zen, with its ID, the oldest OTP release it applies to and the elvis check that reports it. Search by ID, topic or elvis rule name, for example <code>timeout</code>, <code>supervisor</code> or <code>no_deep_nesting</code>.</p>
+      <p class="eyebrow">Rule index</p>
+      <h1>All @TOTAL@ <em>Erlang/OTP</em> rules.</h1>
+      <p class="sub">Every rule Claude follows with erl-zen, with its ID, the oldest OTP release it applies to and the elvis check that reports it. Search by ID, topic or elvis rule, for example <code>timeout</code>, <code>supervisor</code> or <code>no_deep_nesting</code>.</p>
     </div>
   </header>
   <div class="tools">
     <div class="wrap">
-      <label for="q" class="kicker" style="display:block">Search rules</label>
-      <input id="q" class="search" type="search" placeholder="Search by ID, keyword or elvis rule" autocomplete="off">
+      <div class="search-box">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+        <input id="q" class="search" type="search" placeholder="Search by ID, keyword or elvis rule" aria-label="Search rules" autocomplete="off">
+        <kbd>/</kbd>
+      </div>
       <div class="chips" role="group" aria-label="Filter by area">
       @CHIPS@
       </div>
@@ -227,7 +184,7 @@ footer a { text-decoration: none; margin-right: 18px; }
     </div>
   </div>
   <div class="wrap">
-    <table>
+    <table class="rtable">
       <thead><tr><th>ID</th><th>Rule</th><th>Area</th><th>Min OTP</th><th>Elvis check</th></tr></thead>
       <tbody>
 @ROWS@
@@ -236,9 +193,14 @@ footer a { text-decoration: none; margin-right: 18px; }
     <p class="empty" id="empty" hidden>No rule matches. Try a shorter word.</p>
   </div>
 </main>
-<footer>
-  <div class="wrap">
-    <a href="./">erl-zen</a><a href="https://github.com/dat1368/erl-zen">GitHub</a><a href="https://github.com/dat1368/erl-zen#rule-index">README rule index</a><span>Apache-2.0</span>
+<footer class="foot">
+  <div class="wrap foot-in">
+    <div class="foot-brand"><img src="icon.svg" alt="" width="22" height="22"><span>erl-zen</span><small>Apache-2.0</small></div>
+    <nav aria-label="Footer">
+      <a href="./">Home</a>
+      <a href="https://github.com/dat1368/erl-zen">GitHub</a>
+      <a href="https://github.com/dat1368/erl-zen#rule-index">README rule index</a>
+    </nav>
   </div>
 </footer>
 <script>

@@ -29,480 +29,280 @@
   "keywords": "erlang, otp, beam, claude code, claude code plugin, agent skills, code review, elvis, rebar3"
 }
 </script>
-<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0f1216" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f3efe6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b0c0f" media="(prefers-color-scheme: dark)">
 <meta name="color-scheme" content="light dark">
-<style>
-:root {
-  --bg: #ffffff;
-  --bg-soft: #f6f7f9;
-  --surface: #ffffff;
-  --border: #e3e6ea;
-  --text: #15181d;
-  --muted: #5a6370;
-  --accent: #d1343a;
-  --accent-soft: #fdecec;
-  --code-bg: #0f1216;
-  --code-text: #e6e9ee;
-  --code-muted: #8b95a3;
-  --ok: #2f9e64;
-  --warn: #c98a12;
-  --shadow: 0 1px 2px rgba(16, 24, 40, .05), 0 8px 24px rgba(16, 24, 40, .06);
-  --radius: 14px;
-  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0f1216;
-    --bg-soft: #15191e;
-    --surface: #181c22;
-    --border: #2a3038;
-    --text: #eef1f5;
-    --muted: #9aa4b2;
-    --accent: #ef5a5f;
-    --accent-soft: rgba(239, 90, 95, .12);
-    --code-bg: #0b0d10;
-    --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 24px rgba(0, 0, 0, .25);
-  }
-}
-* { box-sizing: border-box; }
-html { scroll-behavior: smooth; }
-@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
-body {
-  margin: 0;
-  background: var(--bg);
-  color: var(--text);
-  font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  -webkit-font-smoothing: antialiased;
-}
-a { color: inherit; }
-code { font-family: var(--mono); font-size: .9em; }
-:not(pre) > code {
-  background: var(--bg-soft);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: .08em .38em;
-}
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
-.wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
-.skip { position: absolute; left: -9999px; }
-.skip:focus { left: 16px; top: 12px; background: var(--surface); padding: 8px 12px; z-index: 10; }
-
-/* nav */
-.nav {
-  position: sticky; top: 0; z-index: 5;
-  background: color-mix(in srgb, var(--bg) 85%, transparent);
-  backdrop-filter: saturate(160%) blur(10px);
-  -webkit-backdrop-filter: saturate(160%) blur(10px);
-  border-bottom: 1px solid var(--border);
-}
-.nav .wrap { display: flex; align-items: center; gap: 24px; height: 64px; }
-.brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.05rem; text-decoration: none; letter-spacing: -.01em; }
-.brand img { width: 28px; height: 28px; border-radius: 7px; }
-.nav-links { display: flex; gap: 22px; margin-left: auto; align-items: center; }
-.nav-links a { text-decoration: none; color: var(--muted); font-size: .94rem; }
-.nav-links a:hover { color: var(--text); }
-.btn {
-  display: inline-flex; align-items: center; gap: 8px;
-  padding: 9px 16px; border-radius: 10px; font-weight: 600; font-size: .94rem;
-  text-decoration: none; border: 1px solid var(--border); background: var(--surface); color: var(--text);
-}
-.btn:hover { border-color: var(--muted); }
-.btn-primary { background: var(--text); color: var(--bg); border-color: var(--text); }
-.btn-primary:hover { opacity: .9; }
-.nav-links .btn { color: var(--text); }
-@media (max-width: 760px) { .nav-links a:not(.btn) { display: none; } }
-
-/* hero */
-.hero { padding: 88px 0 72px; position: relative; overflow: hidden; }
-.hero::before {
-  content: ""; position: absolute; inset: -40% -10% auto auto; width: 720px; height: 720px;
-  background: radial-gradient(circle, var(--accent-soft), transparent 65%);
-  pointer-events: none;
-}
-.hero-grid { display: grid; grid-template-columns: 1.05fr .95fr; gap: 56px; align-items: center; position: relative; }
-@media (max-width: 960px) { .hero-grid { grid-template-columns: 1fr; gap: 40px; } .hero { padding: 56px 0 48px; } }
-.eyebrow {
-  display: inline-flex; align-items: center; gap: 8px; font-size: .82rem; font-weight: 600;
-  color: var(--accent); background: var(--accent-soft); padding: 5px 12px; border-radius: 999px;
-  letter-spacing: .02em;
-}
-h1 { font-size: clamp(2.2rem, 5vw, 3.4rem); line-height: 1.08; letter-spacing: -.035em; margin: 18px 0 18px; }
-h1 em { font-style: normal; color: var(--accent); }
-.lead { font-size: 1.15rem; color: var(--muted); max-width: 34em; margin: 0 0 28px; }
-.install {
-  display: flex; align-items: center; gap: 12px; background: var(--code-bg); color: var(--code-text);
-  border-radius: 12px; padding: 14px 14px 14px 18px; max-width: 520px; box-shadow: var(--shadow);
-}
-.install pre { margin: 0; flex: 1; overflow-x: auto; font: .9rem/1.7 var(--mono); }
-.install .p { color: var(--code-muted); user-select: none; }
-.copy {
-  flex: none; align-self: flex-start; font: 600 .8rem system-ui, sans-serif; color: var(--code-text);
-  background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .14); border-radius: 8px;
-  padding: 6px 10px; cursor: pointer;
-}
-.copy:hover { background: rgba(255, 255, 255, .14); }
-.hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 22px; }
-.badges { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 26px; padding: 0; list-style: none; }
-.badges li {
-  font-size: .8rem; font-weight: 600; color: var(--muted); border: 1px solid var(--border);
-  background: var(--surface); padding: 4px 10px; border-radius: 999px; display: inline-flex; align-items: center; gap: 6px;
-}
-.dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); display: inline-block; }
-
-/* terminal */
-.term {
-  background: var(--code-bg); color: var(--code-text); border-radius: var(--radius);
-  box-shadow: var(--shadow); border: 1px solid rgba(255, 255, 255, .06); overflow: hidden;
-}
-.term-bar { display: flex; align-items: center; gap: 7px; padding: 12px 14px; border-bottom: 1px solid rgba(255, 255, 255, .07); }
-.term-bar i { width: 11px; height: 11px; border-radius: 50%; background: #3a4048; display: inline-block; }
-.term-bar span { margin-left: 8px; font: .78rem var(--mono); color: var(--code-muted); }
-.term pre { margin: 0; padding: 18px 20px 20px; font: .82rem/1.75 var(--mono); overflow-x: auto; }
-.c-m { color: var(--code-muted); }
-.c-a { color: #ff7a7f; }
-.c-g { color: #5fd39a; }
-.c-y { color: #f2c55c; }
-.c-b { color: #8ab4ff; }
-
-/* sections */
-section { padding: 84px 0; }
-.alt { background: var(--bg-soft); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
-.kicker { font-size: .8rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); margin: 0 0 10px; }
-h2 { font-size: clamp(1.7rem, 3.2vw, 2.3rem); letter-spacing: -.025em; line-height: 1.15; margin: 0 0 14px; }
-.sub { color: var(--muted); font-size: 1.06rem; max-width: 40em; margin: 0 0 40px; }
-
-.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
-.stats div { padding: 22px 24px; border-right: 1px solid var(--border); }
-.stats div:last-child { border-right: 0; }
-.stats b { display: block; font-size: 1.9rem; letter-spacing: -.03em; line-height: 1.1; }
-.stats span { color: var(--muted); font-size: .9rem; }
-@media (max-width: 760px) {
-  .stats { grid-template-columns: repeat(2, 1fr); }
-  .stats div:nth-child(2) { border-right: 0; }
-  .stats div:nth-child(-n+2) { border-bottom: 1px solid var(--border); }
-}
-
-.cards { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; }
-@media (max-width: 760px) { .cards { grid-template-columns: 1fr; } }
-.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 26px; box-shadow: var(--shadow); }
-.card h3 { margin: 14px 0 8px; font-size: 1.12rem; letter-spacing: -.01em; }
-.card p { margin: 0; color: var(--muted); }
-.card .tag { font: 600 .75rem var(--mono); color: var(--muted); border: 1px solid var(--border); border-radius: 6px; padding: 2px 7px; }
-.icon {
-  width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center;
-  background: var(--accent-soft); color: var(--accent);
-}
-.icon svg { width: 22px; height: 22px; }
-.card-head { display: flex; justify-content: space-between; align-items: flex-start; }
-
-.steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; counter-reset: step; }
-@media (max-width: 860px) { .steps { grid-template-columns: 1fr; } }
-.step { position: relative; padding: 26px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border); }
-.step::before {
-  counter-increment: step; content: "0" counter(step);
-  font: 700 .8rem var(--mono); color: var(--accent); display: block; margin-bottom: 10px;
-}
-.step h3 { margin: 0 0 6px; font-size: 1.08rem; }
-.step p { margin: 0; color: var(--muted); }
-
-.review { display: grid; grid-template-columns: .8fr 1.2fr; gap: 48px; align-items: center; }
-@media (max-width: 960px) { .review { grid-template-columns: 1fr; gap: 28px; } }
-.checks { list-style: none; padding: 0; margin: 24px 0 0; display: grid; gap: 12px; }
-.checks li { display: flex; gap: 12px; align-items: flex-start; }
-.checks li::before {
-  content: ""; flex: none; width: 20px; height: 20px; margin-top: 3px; border-radius: 50%;
-  background: var(--accent-soft) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5.5 10.5l3 3 6-7' fill='none' stroke='%23d1343a' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/14px no-repeat;
-}
-.note { font-size: .85rem; color: var(--muted); margin-top: 10px; }
-
-.rules { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
-@media (max-width: 960px) { .rules { grid-template-columns: repeat(2, 1fr); } }
-@media (max-width: 560px) { .rules { grid-template-columns: 1fr; } }
-.rule { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px 22px; }
-.rule-top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.rule h3 { margin: 0; font-size: 1rem; }
-.rule .n { font: 700 .8rem var(--mono); color: var(--accent); background: var(--accent-soft); padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
-.rule p { margin: 8px 0 0; color: var(--muted); font-size: .92rem; }
-.rule p code { font-size: .82em; }
-.center { text-align: center; margin-top: 32px; }
-
-.compat { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
-@media (max-width: 860px) { .compat { grid-template-columns: repeat(2, 1fr); } }
-@media (max-width: 480px) { .compat { grid-template-columns: 1fr; } }
-.compat div { border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px; background: var(--surface); }
-.compat b { display: block; margin-bottom: 4px; }
-.compat span { color: var(--muted); font-size: .92rem; }
-
-.faq { max-width: 760px; }
-.faq details { border-bottom: 1px solid var(--border); padding: 18px 0; }
-.faq summary { cursor: pointer; font-weight: 600; font-size: 1.05rem; list-style: none; display: flex; justify-content: space-between; gap: 16px; }
-.faq summary::-webkit-details-marker { display: none; }
-.faq summary::after { content: "+"; color: var(--muted); font-weight: 400; font-size: 1.3rem; line-height: 1; }
-.faq details[open] summary::after { content: "\2212"; }
-.faq summary h3 { font-size: inherit; margin: 0; }
-.faq p { margin: 10px 0 0; color: var(--muted); }
-
-.cta { text-align: center; }
-.cta .install { margin: 28px auto 0; text-align: left; }
-.cta .hero-actions { justify-content: center; }
-
-footer { border-top: 1px solid var(--border); padding: 36px 0 48px; color: var(--muted); font-size: .92rem; }
-footer .wrap { display: flex; flex-wrap: wrap; gap: 16px 28px; align-items: center; justify-content: space-between; }
-footer nav { display: flex; flex-wrap: wrap; gap: 20px; }
-footer a { text-decoration: none; }
-footer a:hover { color: var(--text); }
-</style>
+<link rel="preload" href="fonts/instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 
 <header class="nav">
-  <div class="wrap">
-    <a class="brand" href="./" aria-label="erl-zen home"><img src="icon.svg" alt="" width="28" height="28">erl-zen</a>
+  <div class="wrap nav-in">
+    <a class="brand" href="./" aria-label="erl-zen home"><img src="icon.svg" alt="" width="26" height="26"><span>erl-zen</span></a>
     <nav class="nav-links" aria-label="Main">
       <a href="#features">Features</a>
       <a href="#review">Review</a>
       <a href="rules.html">Rules</a>
       <a href="#faq">FAQ</a>
-      <a class="btn" href="https://github.com/dat1368/erl-zen">
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 005.47 7.59c.4.07.55-.17.55-.38v-1.34c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.72 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 014 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.66 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
-        GitHub
-      </a>
     </nav>
+    <a class="gh" href="https://github.com/dat1368/erl-zen">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 005.47 7.59c.4.07.55-.17.55-.38v-1.34c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.72 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 014 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.66 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+      <span>GitHub</span>
+    </a>
   </div>
 </header>
 
 <main id="main">
+
 <section class="hero">
-  <div class="wrap hero-grid">
-    <div>
-      <span class="eyebrow">Claude Code plugin for Erlang/OTP</span>
-      <h1>Erlang that follows <em>OTP</em>, written and reviewed by Claude.</h1>
-      <p class="lead">erl-zen gives Claude Code 137 short Erlang/OTP rules, lints every edit with elvis and checks that your rebar3 or erlang.mk project still builds before Claude hands the turn back.</p>
-      <div class="install">
-        <pre id="install-cmd"><code><span class="p">&gt; </span>/plugin marketplace add dat1368/erl-zen
-<span class="p">&gt; </span>/plugin install erl-zen@erl-zen</code></pre>
-        <button class="copy" type="button" data-copy="/plugin marketplace add dat1368/erl-zen&#10;/plugin install erl-zen@erl-zen" aria-label="Copy install commands">Copy</button>
-      </div>
-      <div class="hero-actions">
-        <a class="btn btn-primary" href="https://github.com/dat1368/erl-zen#readme">Read the docs</a>
-        <a class="btn" href="rules.html">Browse all 137 rules</a>
-      </div>
-      <ul class="badges" aria-label="Compatibility">
-        <li><span class="dot" aria-hidden="true"></span>CI on OTP 27 and 28</li>
-        <li>rebar3</li>
-        <li>erlang.mk</li>
-        <li>elvis</li>
-        <li>Apache-2.0</li>
-        <li>v0.1.0</li>
-      </ul>
+  <svg class="enso" viewBox="0 0 600 600" aria-hidden="true" focusable="false">
+    <defs>
+      <linearGradient id="ink" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" style="stop-color: var(--accent); stop-opacity: .95"/>
+        <stop offset="1" style="stop-color: var(--accent-2); stop-opacity: .5"/>
+      </linearGradient>
+    </defs>
+    <path class="enso-main" d="M 382 78 A 228 228 0 1 0 520 196" pathLength="1"/>
+    <path class="enso-echo" d="M 262 96 A 200 200 0 0 0 112 228" pathLength="1"/>
+  </svg>
+  <div class="wrap hero-in">
+    <p class="pill rise" style="--d:0"><span class="seal-dot" aria-hidden="true"></span>Claude Code plugin &middot; v0.1.0</p>
+    <h1 class="rise" style="--d:1">Write Erlang<br><em>the OTP way.</em></h1>
+    <p class="lead rise" style="--d:2">erl-zen gives Claude Code 137 short Erlang/OTP rules, lints every edit with elvis and checks that your rebar3 or erlang.mk project still builds before Claude hands the turn back.</p>
+    <div class="install rise" style="--d:3">
+      <div class="install-bar"><span>Install in Claude Code</span><button class="copy" type="button" data-copy="/plugin marketplace add dat1368/erl-zen&#10;/plugin install erl-zen@erl-zen"><span class="copy-label">Copy</span></button></div>
+      <pre><code><span class="p">&rsaquo;</span> /plugin marketplace add <b>dat1368/erl-zen</b>
+<span class="p">&rsaquo;</span> /plugin install <b>erl-zen@erl-zen</b></code></pre>
     </div>
-    <div class="term" role="img" aria-label="Example: Claude edits user.erl, the elvis hook reports one new nesting issue with rule STY-01, Claude flattens the case and the build check passes">
-      <div class="term-bar"><i></i><i></i><i></i><span>claude &middot; my_app</span></div>
-<pre><span class="c-m"># Claude edits src/user.erl</span>
-<span class="c-b">Edit</span> src/user.erl  <span class="c-g">+14</span> <span class="c-a">-3</span>
-
-<span class="c-y">erl-zen:</span> elvis found 1 new issue(s) in src/user.erl:
-  <span class="c-a">no_deep_nesting</span> in find_user/2
-  <span class="c-m">see rule STY-01: keep nesting to two levels</span>
-
-<span class="c-m"># Claude flattens the case into function heads</span>
-<span class="c-b">Edit</span> src/user.erl  <span class="c-g">+9</span> <span class="c-a">-12</span>
-<span class="c-g">&#10003;</span> elvis: no new issues
-
-<span class="c-m"># end of turn</span>
-<span class="c-g">&#10003;</span> rebar3 compile
-<span class="c-g">&#10003;</span> xref: no undefined calls</pre>
+    <div class="actions rise" style="--d:4">
+      <a class="btn btn-solid" href="https://github.com/dat1368/erl-zen#readme">Read the docs <span aria-hidden="true">&rarr;</span></a>
+      <a class="btn btn-ghost" href="rules.html">Browse all 137 rules</a>
     </div>
+    <ul class="meta rise" style="--d:5" aria-label="Compatibility">
+      <li><i class="ok" aria-hidden="true"></i>CI on OTP 27 &amp; 28</li>
+      <li>rebar3</li>
+      <li>erlang.mk</li>
+      <li>elvis</li>
+      <li>Apache-2.0</li>
+    </ul>
   </div>
 </section>
 
-<section class="alt" style="padding: 40px 0;">
+<section class="showcase">
   <div class="wrap">
-    <div class="stats">
-      <div><b>137</b><span>rules with IDs and sources</span></div>
-      <div><b>9</b><span>rule categories</span></div>
-      <div><b>2</b><span>hooks: lint and build</span></div>
-      <div><b>0</b><span>config needed to start</span></div>
-    </div>
+    <figure class="window loop" aria-label="Example: Claude edits user.erl, the elvis hook reports one new nesting issue with rule STY-01, Claude flattens the case and the build check passes">
+      <div class="window-bar"><i></i><i></i><i></i><span>claude &mdash; my_app</span><em>feedback loop</em></div>
+<pre><span class="l"><span class="c-m"># Claude edits src/user.erl</span></span>
+<span class="l"><span class="c-b">Edit</span>  src/user.erl  <span class="c-g">+14</span> <span class="c-r">&minus;3</span></span>
+<span class="l"> </span>
+<span class="l"><span class="c-y">erl-zen</span>  elvis found 1 new issue in src/user.erl</span>
+<span class="l">         <span class="c-r">no_deep_nesting</span> in find_user/2</span>
+<span class="l">         <span class="c-m">see</span> <span class="stamp">STY-01</span> <span class="c-m">keep nesting to two levels</span></span>
+<span class="l"> </span>
+<span class="l"><span class="c-m"># Claude flattens the case into function heads</span></span>
+<span class="l"><span class="c-b">Edit</span>  src/user.erl  <span class="c-g">+9</span> <span class="c-r">&minus;12</span></span>
+<span class="l"><span class="c-g">&#10003;</span> elvis      no new issues</span>
+<span class="l"><span class="c-g">&#10003;</span> rebar3     compile</span>
+<span class="l"><span class="c-g">&#10003;</span> xref       no undefined calls<span class="cursor" aria-hidden="true"></span></span></pre>
+    </figure>
   </div>
 </section>
 
-<section id="features">
+<section class="numbers">
+  <div class="wrap nums">
+    <div class="reveal"><b>137</b><span>rules with IDs, thresholds and sources</span></div>
+    <div class="reveal"><b>9</b><span>areas, from style to distribution</span></div>
+    <div class="reveal"><b>2</b><span>hooks: lint on edit, build at end of turn</span></div>
+    <div class="reveal"><b>0</b><span>config files to add</span></div>
+  </div>
+</section>
+
+<section id="features" class="block">
   <div class="wrap">
-    <p class="kicker">What you get</p>
-    <h2>Two skills and two hooks, one install.</h2>
-    <p class="sub">Claude picks up the rules by itself when you work on Erlang files. The hooks close the loop, so mistakes are caught on the edit that made them, not in CI.</p>
-    <div class="cards">
-      <article class="card">
-        <div class="card-head">
-          <div class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 016.5 17H20V3H6.5A2.5 2.5 0 004 5.5v14z"/><path d="M8 7h8M8 11h6"/></svg></div>
-          <span class="tag">skill</span>
-        </div>
-        <h3>erl-zen rules</h3>
-        <p>137 short rules with IDs, thresholds and sources across style, efficiency, OTP design, concurrency, distribution, testing, tooling, debugging and OTP versions. Your project's own conventions and <code>elvis.config</code> win.</p>
+    <header class="head reveal">
+      <p class="eyebrow">What you get</p>
+      <h2>Two skills, two hooks, <em>one install.</em></h2>
+      <p class="sub">Claude picks up the rules by itself when you open an Erlang file. The hooks catch mistakes on the edit that made them, not three commits later in CI.</p>
+    </header>
+    <div class="bento">
+      <article class="tile tile-rules reveal">
+        <p class="tag">skill &middot; erl-zen</p>
+        <h3>A playbook Claude actually follows</h3>
+        <p>137 short rules with IDs, thresholds and sources. Claude reads your target OTP first and only uses what it has.</p>
+        <ul class="rule-list">
+          <li><span class="stamp">OTP-02</span>Supervise every long-lived process</li>
+          <li><span class="stamp">OTP-09</span>Give every <code>call</code> an explicit timeout</li>
+          <li><span class="stamp">CON-03</span>Give every reply <code>receive</code> an <code>after</code> clause</li>
+          <li><span class="stamp">EFF-03</span>Build binaries by appending, or as iolists</li>
+          <li><span class="stamp">VER-02</span><code>maybe</code> by OTP release: 25, 26, 27</li>
+        </ul>
       </article>
-      <article class="card">
-        <div class="card-head">
-          <div class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M8 11l2 2 4-4"/></svg></div>
-          <span class="tag">skill</span>
-        </div>
-        <h3>Diff review</h3>
-        <p><code>/erl-zen:erl-zen-review</code> reviews a branch, commit range or PR and ranks findings by severity, each with a rule ID and a fix. Read-only: it never edits files or posts comments.</p>
+      <article class="tile tile-review reveal">
+        <p class="tag">skill &middot; review</p>
+        <h3>Diff review with rule IDs</h3>
+        <p><code>/erl-zen:erl-zen-review</code> on a branch, range or PR. Ranked findings, each with a fix. Read-only.</p>
       </article>
-      <article class="card">
-        <div class="card-head">
-          <div class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4 12.5-12.5z"/></svg></div>
-          <span class="tag">hook</span>
-        </div>
-        <h3>Lint on every edit</h3>
-        <p>Runs elvis before and after each edit of a <code>.erl</code> or <code>.hrl</code> file and reports only what that edit added. Old findings and moved lines stay quiet.</p>
+      <article class="tile tile-lint reveal">
+        <p class="tag">hook &middot; on edit</p>
+        <h3>Only what the edit added</h3>
+        <p>elvis runs before and after each edit. Old findings and moved lines stay quiet.</p>
       </article>
-      <article class="card">
-        <div class="card-head">
-          <div class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 00-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 005.4-5.4l-2.6 2.6-2.4-.6-.6-2.4 2.6-2.6z"/></svg></div>
-          <span class="tag">hook</span>
-        </div>
-        <h3>Build check at end of turn</h3>
-        <p>Compiles the project with rebar3 or erlang.mk, runs xref when configured, and sends <code>file:line</code> errors back to Claude to fix before you see the result.</p>
+      <article class="tile tile-build reveal">
+        <p class="tag">hook &middot; end of turn</p>
+        <h3>Still builds? Checked.</h3>
+        <p>rebar3 or erlang.mk compile, xref when configured, and <code>file:line</code> errors sent back to Claude to fix.</p>
+      </article>
+      <article class="tile tile-conv reveal">
+        <p class="tag">your repo wins</p>
+        <h3>Your conventions first</h3>
+        <p>Your <code>elvis.config</code>, <code>AGENTS.md</code>, <code>CLAUDE.md</code> and neighbouring code override the plugin's defaults.</p>
       </article>
     </div>
   </div>
 </section>
 
-<section class="alt">
+<section class="block flow">
   <div class="wrap">
-    <p class="kicker">How it works</p>
-    <h2>A violation, a rule, a better next step.</h2>
-    <p class="sub">The lint hook records what elvis already reports, so Claude only hears about problems it just introduced.</p>
-    <div class="steps">
-      <div class="step"><h3>Edit</h3><p>Claude edits an Erlang file. The hook notes what elvis already reports in it.</p></div>
-      <div class="step"><h3>Check</h3><p>Only the issues this edit added are reported, matched by rule and function, not line number.</p></div>
-      <div class="step"><h3>Fix</h3><p>Claude fixes it with the matching rule, and the file is checked again. At the end of the turn, the build runs.</p></div>
-    </div>
+    <header class="head reveal">
+      <p class="eyebrow">How it works</p>
+      <h2>A violation, a rule, <em>a better next step.</em></h2>
+    </header>
+    <ol class="steps">
+      <li class="reveal"><span class="n">01</span><h3>Edit</h3><p>Claude edits an Erlang file. The hook notes what elvis already reports there.</p></li>
+      <li class="reveal"><span class="n">02</span><h3>Check</h3><p>Only issues this edit added come back, matched by rule and function, not line number.</p></li>
+      <li class="reveal"><span class="n">03</span><h3>Fix</h3><p>Claude fixes it with the matching rule. At the end of the turn, the project builds.</p></li>
+    </ol>
   </div>
 </section>
 
-<section id="review">
-  <div class="wrap review">
-    <div>
-      <p class="kicker">Review</p>
-      <h2>Reviews that cite the rule they apply.</h2>
-      <p class="sub" style="margin-bottom:0">Point the review skill at a branch, a commit range or a PR. It reads your target OTP first, then walks every rule file against the changed lines.</p>
-      <ul class="checks">
+<section id="review" class="block">
+  <div class="wrap split">
+    <div class="reveal">
+      <p class="eyebrow">Review</p>
+      <h2>Reviews that <em>cite the rule</em> they apply.</h2>
+      <p class="sub">Point the review skill at a branch, a commit range or a PR. It reads your target OTP, then walks every rule file against the changed lines.</p>
+      <ul class="ticks">
         <li>Findings only on lines the diff adds or changes</li>
-        <li>Ranked as Blocker, Major, Minor or Nit, each with a fix</li>
-        <li>Pre-existing issues listed apart, without noise</li>
-        <li>Runs elvis, compile and xref when the branch is checked out</li>
+        <li>Blocker, Major, Minor or Nit, each with a fix</li>
+        <li>Pre-existing issues listed apart</li>
+        <li>elvis, compile and xref when the branch is checked out</li>
       </ul>
     </div>
-    <div>
-      <div class="term">
-        <div class="term-bar"><i></i><i></i><i></i><span>/erl-zen:erl-zen-review feature/session-cache</span></div>
+    <figure class="window reveal">
+      <div class="window-bar"><i></i><i></i><i></i><span>/erl-zen:erl-zen-review feature/session-cache</span></div>
 <pre><span class="c-m">Target feature/session-cache, base main, OTP 27
 (minimum_otp_vsn). Ran elvis, compile, xref.</span>
 
-<span class="c-a">Major</span>
-src/session_srv.erl:42 &mdash; <span class="c-y">OTP-09</span> &mdash; gen_server:call
-  to the DB owner uses the default 5 s timeout
-  &mdash; pass an explicit timeout
-src/session_cache.erl:18 &mdash; <span class="c-y">OTP-02</span> &mdash; cache
-  owner is spawned outside the supervision tree
-  &mdash; add it as a child of session_sup
+<span class="sev sev-major">Major</span>
+src/session_srv.erl:42  <span class="stamp">OTP-09</span>
+  <span class="c-m">gen_server:call to the DB owner uses the
+  default 5 s timeout. Pass an explicit timeout.</span>
+src/session_cache.erl:18  <span class="stamp">OTP-02</span>
+  <span class="c-m">cache owner is spawned outside the supervision
+  tree. Add it as a child of session_sup.</span>
 
-<span class="c-y">Minor</span>
-src/session_srv.erl:77 &mdash; <span class="c-y">STY-01</span> &mdash; nesting
-  depth 3 in handle_call/3 &mdash; use function heads
+<span class="sev sev-minor">Minor</span>
+src/session_srv.erl:77  <span class="stamp">STY-01</span>
+  <span class="c-m">nesting depth 3 in handle_call/3. Use function heads.</span>
 
 <span class="c-m">Blocker 0 &middot; Major 2 &middot; Minor 1 &middot; Nit 0</span></pre>
-      </div>
-      <p class="note">Illustrative output. The format matches the review skill.</p>
-    </div>
+      <figcaption>Illustrative output in the review skill's format.</figcaption>
+    </figure>
   </div>
 </section>
 
-<section id="rules" class="alt">
+<section id="rules" class="block">
   <div class="wrap">
-    <p class="kicker">Rule index</p>
-    <h2>137 rules, nine areas of Erlang/OTP.</h2>
-    <p class="sub">Each rule is short and has an ID you can cite in a review. Version rules keep Claude from using syntax your target OTP doesn't have.</p>
-    <div class="rules">
-      <div class="rule"><div class="rule-top"><h3>Style</h3><span class="n">STY &middot; 29</span></div><p>Nesting depth, function heads over <code>case</code>, <code>maybe</code> chains.</p></div>
-      <div class="rule"><div class="rule-top"><h3>Efficiency</h3><span class="n">EFF &middot; 22</span></div><p>Binaries and iolists, match contexts, and myths like "<code>++</code> is always bad".</p></div>
-      <div class="rule"><div class="rule-top"><h3>OTP design</h3><span class="n">OTP &middot; 20</span></div><p>Supervise every long-lived process, restart intensity, child specs, call timeouts.</p></div>
-      <div class="rule"><div class="rule-top"><h3>OTP versions</h3><span class="n">VER &middot; 14</span></div><p>Detect the target OTP, and which release added <code>maybe</code> and map comprehensions.</p></div>
-      <div class="rule"><div class="rule-top"><h3>Concurrency</h3><span class="n">CON &middot; 12</span></div><p><code>proc_lib</code>, links vs monitors, receive timeouts, aliases, ETS as shared state.</p></div>
-      <div class="rule"><div class="rule-top"><h3>Distribution</h3><span class="n">DST &middot; 10</span></div><p>Node names, <code>erpc</code>, <code>pg</code> groups and netsplits.</p></div>
-      <div class="rule"><div class="rule-top"><h3>Testing</h3><span class="n">TST &middot; 10</span></div><p>EUnit, Common Test and PropEr, following the repo's own frameworks and helpers.</p></div>
-      <div class="rule"><div class="rule-top"><h3>Tooling</h3><span class="n">TL &middot; 10</span></div><p>rebar3 or erlang.mk commands, Dialyzer with a cached PLT, xref, elvis.</p></div>
-      <div class="rule"><div class="rule-top"><h3>Debugging</h3><span class="n">DBG &middot; 10</span></div><p>Exit reasons and stack traces first, then crash dumps, observer and recon.</p></div>
-    </div>
-    <p class="center"><a class="btn" href="rules.html">Search all 137 rules</a></p>
+    <header class="head reveal">
+      <p class="eyebrow">Rule index</p>
+      <h2>137 rules across <em>nine areas</em> of Erlang/OTP.</h2>
+      <p class="sub">Every rule has an ID you can cite in a review. Search them all, with the oldest OTP release each applies to and the elvis check that reports it.</p>
+    </header>
+    <ol class="toc reveal">
+      <li><a href="rules.html#STY-01"><span class="k">STY</span><span class="t">Style</span><span class="d">nesting, function heads, <code>maybe</code> chains</span><span class="c">29</span></a></li>
+      <li><a href="rules.html#EFF-01"><span class="k">EFF</span><span class="t">Efficiency</span><span class="d">binaries, lists, maps, NIFs, profiling</span><span class="c">22</span></a></li>
+      <li><a href="rules.html#OTP-01"><span class="k">OTP</span><span class="t">OTP design</span><span class="d">behaviours, supervisors, call timeouts</span><span class="c">20</span></a></li>
+      <li><a href="rules.html#VER-01"><span class="k">VER</span><span class="t">OTP versions</span><span class="d">which release added each feature</span><span class="c">14</span></a></li>
+      <li><a href="rules.html#CON-01"><span class="k">CON</span><span class="t">Concurrency</span><span class="d">processes, links, monitors, ETS</span><span class="c">12</span></a></li>
+      <li><a href="rules.html#DST-01"><span class="k">DST</span><span class="t">Distribution</span><span class="d">nodes, <code>erpc</code>, <code>pg</code>, netsplits</span><span class="c">10</span></a></li>
+      <li><a href="rules.html#TST-01"><span class="k">TST</span><span class="t">Testing</span><span class="d">EUnit, Common Test, PropEr</span><span class="c">10</span></a></li>
+      <li><a href="rules.html#TL-01"><span class="k">TL</span><span class="t">Tooling</span><span class="d">rebar3, Dialyzer, xref, elvis</span><span class="c">10</span></a></li>
+      <li><a href="rules.html#DBG-01"><span class="k">DBG</span><span class="t">Debugging</span><span class="d">crash dumps, observer, recon</span><span class="c">10</span></a></li>
+    </ol>
+    <p class="center reveal"><a class="btn btn-ghost" href="rules.html">Search the rule index <span aria-hidden="true">&rarr;</span></a></p>
   </div>
 </section>
 
-<section>
+<section class="block">
   <div class="wrap">
-    <p class="kicker">Compatibility</p>
-    <h2>Works with the Erlang project you already have.</h2>
-    <p class="sub">No new build tool and no config file to add. Install elvis to turn on the lint hook.</p>
-    <div class="compat">
-      <div><b>OTP 25 and newer</b><span>Rules cover OTP 25+. Claude only uses what your target OTP has.</span></div>
-      <div><b>OTP 27+ for hooks</b><span>The hooks need OTP 27 or newer on the host. CI runs on 27 and 28.</span></div>
-      <div><b>rebar3 and erlang.mk</b><span>The build check detects the tool and uses its own commands.</span></div>
-      <div><b>Skills only</b><span>Prefer no hooks? <code>npx skills add dat1368/erl-zen</code></span></div>
-    </div>
+    <header class="head reveal">
+      <p class="eyebrow">Compatibility</p>
+      <h2>Fits the project <em>you already have.</em></h2>
+    </header>
+    <dl class="compat reveal">
+      <div><dt>OTP 25+</dt><dd>Rules cover OTP 25 and newer, gated by your target release.</dd></div>
+      <div><dt>OTP 27+ for hooks</dt><dd>The hooks need OTP 27 or newer on the host. CI runs 27 and 28.</dd></div>
+      <div><dt>rebar3 &amp; erlang.mk</dt><dd>The build check detects your tool and uses its own commands.</dd></div>
+      <div><dt>Skills only</dt><dd><code>npx skills add dat1368/erl-zen</code> if you prefer no hooks.</dd></div>
+    </dl>
   </div>
 </section>
 
-<section id="faq" class="alt">
-  <div class="wrap faq">
-    <p class="kicker">FAQ</p>
-    <h2>Questions</h2>
-    <details>
-      <summary><h3>Does erl-zen work with Elixir?</h3></summary>
-      <p>No. It is for Erlang only and does not apply to <code>.ex</code> or <code>.exs</code> files.</p>
-    </details>
-    <details>
-      <summary><h3>Which OTP versions does it support?</h3></summary>
-      <p>The rules cover OTP 25 and newer, and Claude only uses features your project's target OTP has. The hooks need OTP 27 or newer on the host.</p>
-    </details>
-    <details>
-      <summary><h3>Do I need elvis?</h3></summary>
-      <p>No. The skills and the build check work without it; elvis only turns on the lint hook.</p>
-    </details>
-    <details>
-      <summary><h3>Will it change my code style?</h3></summary>
-      <p>No. Your repo's <code>elvis.config</code>, <code>AGENTS.md</code> or <code>CLAUDE.md</code> and neighbouring code win over the plugin's defaults.</p>
-    </details>
-    <details>
-      <summary><h3>Does the review skill edit files or post comments?</h3></summary>
-      <p>No. It is read-only and runs only when you call it.</p>
-    </details>
+<section id="faq" class="block">
+  <div class="wrap faq-grid">
+    <header class="head reveal">
+      <p class="eyebrow">FAQ</p>
+      <h2>Good <em>questions.</em></h2>
+    </header>
+    <div class="faq reveal">
+      <details>
+        <summary><h3>Does erl-zen work with Elixir?</h3></summary>
+        <p>No. It is for Erlang only and does not apply to <code>.ex</code> or <code>.exs</code> files.</p>
+      </details>
+      <details>
+        <summary><h3>Which OTP versions does it support?</h3></summary>
+        <p>The rules cover OTP 25 and newer, and Claude only uses features your project's target OTP has. The hooks need OTP 27 or newer on the host.</p>
+      </details>
+      <details>
+        <summary><h3>Do I need elvis?</h3></summary>
+        <p>No. The skills and the build check work without it; elvis only turns on the lint hook.</p>
+      </details>
+      <details>
+        <summary><h3>Will it change my code style?</h3></summary>
+        <p>No. Your repo's <code>elvis.config</code>, <code>AGENTS.md</code> or <code>CLAUDE.md</code> and neighbouring code win over the plugin's defaults.</p>
+      </details>
+      <details>
+        <summary><h3>Does the review skill edit files or post comments?</h3></summary>
+        <p>No. It is read-only and runs only when you call it.</p>
+      </details>
+    </div>
   </div>
 </section>
 
 <section class="cta">
-  <div class="wrap">
-    <h2>Give Claude the OTP playbook.</h2>
-    <p class="sub" style="margin: 0 auto;">Two commands in Claude Code. Then open any Erlang project.</p>
+  <svg class="enso enso-cta" viewBox="0 0 600 600" aria-hidden="true" focusable="false"><path class="enso-main" d="M 382 78 A 228 228 0 1 0 520 196" pathLength="1"/></svg>
+  <div class="wrap cta-in reveal">
+    <h2>Let it crash.<br><em>Just not in review.</em></h2>
+    <p class="sub">Two commands in Claude Code, then open any Erlang project.</p>
     <div class="install">
-      <pre><code><span class="p">&gt; </span>/plugin marketplace add dat1368/erl-zen
-<span class="p">&gt; </span>/plugin install erl-zen@erl-zen</code></pre>
-      <button class="copy" type="button" data-copy="/plugin marketplace add dat1368/erl-zen&#10;/plugin install erl-zen@erl-zen" aria-label="Copy install commands">Copy</button>
+      <div class="install-bar"><span>Install in Claude Code</span><button class="copy" type="button" data-copy="/plugin marketplace add dat1368/erl-zen&#10;/plugin install erl-zen@erl-zen"><span class="copy-label">Copy</span></button></div>
+      <pre><code><span class="p">&rsaquo;</span> /plugin marketplace add <b>dat1368/erl-zen</b>
+<span class="p">&rsaquo;</span> /plugin install <b>erl-zen@erl-zen</b></code></pre>
     </div>
-    <div class="hero-actions" style="margin-top: 22px;">
-      <a class="btn btn-primary" href="https://github.com/dat1368/erl-zen">Star on GitHub</a>
-      <a class="btn" href="https://github.com/dat1368/erl-zen/releases">Releases</a>
+    <div class="actions">
+      <a class="btn btn-solid" href="https://github.com/dat1368/erl-zen">Star on GitHub</a>
+      <a class="btn btn-ghost" href="https://github.com/dat1368/erl-zen/releases">Releases</a>
     </div>
   </div>
 </section>
 </main>
 
-<footer>
-  <div class="wrap">
-    <span>erl-zen &middot; Apache-2.0 &middot; by <a href="https://github.com/dat1368">dat1368</a></span>
+<footer class="foot">
+  <div class="wrap foot-in">
+    <div class="foot-brand"><img src="icon.svg" alt="" width="22" height="22"><span>erl-zen</span><small>Apache-2.0 &middot; by <a href="https://github.com/dat1368">dat1368</a></small></div>
     <nav aria-label="Footer">
       <a href="https://github.com/dat1368/erl-zen">GitHub</a>
       <a href="https://github.com/dat1368/erl-zen#readme">Docs</a>
@@ -516,14 +316,18 @@ src/session_srv.erl:77 &mdash; <span class="c-y">STY-01</span> &mdash; nesting
 
 <script>
 document.querySelectorAll('.copy').forEach(function (b) {
+  var label = b.querySelector('.copy-label');
   b.addEventListener('click', function () {
     var t = b.getAttribute('data-copy');
-    var done = function () { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy'; }, 1600); };
-    if (navigator.clipboard) {
+    var done = function () {
+      b.classList.add('done'); label.textContent = 'Copied';
+      setTimeout(function () { b.classList.remove('done'); label.textContent = 'Copy'; }, 1600);
+    };
+    if (navigator.clipboard && window.isSecureContext) {
       navigator.clipboard.writeText(t).then(done, function () {});
     } else {
       var a = document.createElement('textarea'); a.value = t; document.body.appendChild(a);
-      a.select(); document.execCommand('copy'); a.remove(); done();
+      a.select(); try { document.execCommand('copy'); done(); } catch (e) {} a.remove();
     }
   });
 });
