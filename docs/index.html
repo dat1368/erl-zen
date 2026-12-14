@@ -95,18 +95,7 @@
   <div class="wrap">
     <figure class="window loop" aria-label="Example: Claude edits user.erl, the elvis hook reports one new nesting issue with rule STY-01, Claude flattens the case and the build check passes">
       <div class="window-bar"><i></i><i></i><i></i><span>claude &mdash; my_app</span><em>feedback loop</em></div>
-<pre><span class="l"><span class="c-m"># Claude edits src/user.erl</span></span>
-<span class="l"><span class="c-b">Edit</span>  src/user.erl  <span class="c-g">+14</span> <span class="c-r">&minus;3</span></span>
-<span class="l"> </span>
-<span class="l"><span class="c-y">erl-zen</span>  elvis found 1 new issue in src/user.erl</span>
-<span class="l">         <span class="c-r">no_deep_nesting</span> in find_user/2</span>
-<span class="l">         <span class="c-m">see</span> <span class="stamp">STY-01</span> <span class="c-m">keep nesting to two levels</span></span>
-<span class="l"> </span>
-<span class="l"><span class="c-m"># Claude flattens the case into function heads</span></span>
-<span class="l"><span class="c-b">Edit</span>  src/user.erl  <span class="c-g">+9</span> <span class="c-r">&minus;12</span></span>
-<span class="l"><span class="c-g">&#10003;</span> elvis      no new issues</span>
-<span class="l"><span class="c-g">&#10003;</span> rebar3     compile</span>
-<span class="l"><span class="c-g">&#10003;</span> xref       no undefined calls<span class="cursor" aria-hidden="true"></span></span></pre>
+<pre><span class="l"><span class="c-m"># Claude edits src/user.erl</span></span><span class="l"><span class="c-b">Edit</span>  src/user.erl  <span class="c-g">+14</span> <span class="c-r">&minus;3</span></span><span class="l"> </span><span class="l"><span class="c-y">erl-zen</span>  elvis found 1 new issue in src/user.erl</span><span class="l">         <span class="c-r">no_deep_nesting</span> in find_user/2</span><span class="l">         <span class="c-m">see</span> <span class="stamp">STY-01</span> <span class="c-m">keep nesting to two levels</span></span><span class="l"> </span><span class="l"><span class="c-m"># Claude flattens the case into function heads</span></span><span class="l"><span class="c-b">Edit</span>  src/user.erl  <span class="c-g">+9</span> <span class="c-r">&minus;12</span></span><span class="l"><span class="c-g">&#10003;</span> elvis      no new issues</span><span class="l"><span class="c-g">&#10003;</span> rebar3     compile</span><span class="l"><span class="c-g">&#10003;</span> xref       no undefined calls<span class="cursor" aria-hidden="true"></span></span></pre>
     </figure>
   </div>
 </section>
