@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="454" viewBox="0 0 760 454" role="img" aria-label="erl-zen feedback loop: Claude edits src/user.erl, the elvis hook reports no_deep_nesting with rule STY-01, Claude flattens the case, and elvis, rebar3 compile and xref pass.">
+<title>erl-zen feedback loop (illustrative)</title>
+<style>
+text{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;font-size:15px;fill:#d8d4cc}
+.c{fill:#7d7a74}.t{fill:#d8d4cc}.b{fill:#f3efe6;font-weight:600}.acc{fill:#f0584c}.g{fill:#6cc28a}.r{fill:#f0584c}.y{fill:#e8b45a}
+.rb{fill:#f0584c;font-weight:700}.stamp{fill:#f0584c;font-weight:700;letter-spacing:.5px}
+.bar{fill:#7d7a74;font-size:13px}
+@keyframes k0{0%,4.29%{opacity:0;transform:translateY(4px)}6.79%,94%{opacity:1;transform:none}100%{opacity:0}}.l0{animation:k0 14.0s linear infinite}@keyframes k1{0%,10.00%{opacity:0;transform:translateY(4px)}12.50%,94%{opacity:1;transform:none}100%{opacity:0}}.l1{animation:k1 14.0s linear infinite}@keyframes k2{0%,21.43%{opacity:0;transform:translateY(4px)}23.93%,94%{opacity:1;transform:none}100%{opacity:0}}.l2{animation:k2 14.0s linear infinite}@keyframes k3{0%,25.00%{opacity:0;transform:translateY(4px)}27.50%,94%{opacity:1;transform:none}100%{opacity:0}}.l3{animation:k3 14.0s linear infinite}@keyframes k4{0%,28.57%{opacity:0;transform:translateY(4px)}31.07%,94%{opacity:1;transform:none}100%{opacity:0}}.l4{animation:k4 14.0s linear infinite}@keyframes k5{0%,41.43%{opacity:0;transform:translateY(4px)}43.93%,94%{opacity:1;transform:none}100%{opacity:0}}.l5{animation:k5 14.0s linear infinite}@keyframes k6{0%,47.14%{opacity:0;transform:translateY(4px)}49.64%,94%{opacity:1;transform:none}100%{opacity:0}}.l6{animation:k6 14.0s linear infinite}@keyframes k7{0%,58.57%{opacity:0;transform:translateY(4px)}61.07%,94%{opacity:1;transform:none}100%{opacity:0}}.l7{animation:k7 14.0s linear infinite}@keyframes k8{0%,62.86%{opacity:0;transform:translateY(4px)}65.36%,94%{opacity:1;transform:none}100%{opacity:0}}.l8{animation:k8 14.0s linear infinite}@keyframes k9{0%,67.14%{opacity:0;transform:translateY(4px)}69.64%,94%{opacity:1;transform:none}100%{opacity:0}}.l9{animation:k9 14.0s linear infinite}
+@media (prefers-reduced-motion:reduce){text{animation:none!important;opacity:1!important}}
+</style>
+<rect x="0.5" y="0.5" width="759" height="453" rx="14" fill="#0b0c0f" stroke="#2a2a2e"/>
+<circle cx="26" cy="26" r="6" fill="#f0584c"/><circle cx="46" cy="26" r="6" fill="#e8b45a"/><circle cx="66" cy="26" r="6" fill="#6cc28a"/>
+<text class="bar" x="380.0" y="31" text-anchor="middle">claude — my_app</text>
+<line x1="0" y1="50" x2="760" y2="50" stroke="#2a2a2e"/>
+<text class="l0" x="28" y="96" xml:space="preserve"><tspan class="c"># Claude edits src/user.erl</tspan></text>
+<text class="l1" x="28" y="128" xml:space="preserve"><tspan class="acc">● </tspan><tspan class="b">Edit </tspan><tspan class="t">src/user.erl  </tspan><tspan class="g">+14 </tspan><tspan class="r">−3</tspan></text>
+<text class="l2" x="28" y="176" xml:space="preserve"><tspan class="rb">erl-zen </tspan><tspan class="t"> elvis found 1 new issue in src/user.erl</tspan></text>
+<text class="l3" x="28" y="204" xml:space="preserve"><tspan class="y">  no_deep_nesting </tspan><tspan class="t">in find_user/2</tspan></text>
+<text class="l4" x="28" y="232" xml:space="preserve"><tspan class="c">  see </tspan><tspan class="stamp"> STY-01 </tspan><tspan class="c">  keep nesting to two levels</tspan></text>
+<text class="l5" x="28" y="280" xml:space="preserve"><tspan class="c"># Claude flattens the case into function heads</tspan></text>
+<text class="l6" x="28" y="312" xml:space="preserve"><tspan class="acc">● </tspan><tspan class="b">Edit </tspan><tspan class="t">src/user.erl  </tspan><tspan class="g">+9 </tspan><tspan class="r">−12</tspan></text>
+<text class="l7" x="28" y="360" xml:space="preserve"><tspan class="g">✓ </tspan><tspan class="b">elvis    </tspan><tspan class="t">no new issues</tspan></text>
+<text class="l8" x="28" y="388" xml:space="preserve"><tspan class="g">✓ </tspan><tspan class="b">rebar3   </tspan><tspan class="t">compile</tspan></text>
+<text class="l9" x="28" y="416" xml:space="preserve"><tspan class="g">✓ </tspan><tspan class="b">xref     </tspan><tspan class="t">no undefined calls</tspan></text>
+</svg>

@@ -24,6 +24,8 @@ erl-zen is a Claude Code plugin that helps Claude write and review Erlang/OTP co
 
 The rules are short, with IDs, thresholds and sources. Two hooks lint each edit with elvis and check that the project still builds at the end of a turn.
 
+![Animated terminal: Claude edits src/user.erl, the elvis hook reports no_deep_nesting with rule STY-01, Claude flattens the case, then elvis, rebar3 compile and xref pass](assets/demo.svg)
+
 <p align="center"><img src="assets/flow.svg" alt="Flow diagram: Claude edits an Erlang file, the elvis lint hook reports the one violation the edit added, and Claude fixes it" width="100%"></p>
 
 ## Install
