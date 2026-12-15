@@ -43,6 +43,7 @@
   <div class="wrap nav-in">
     <a class="brand" href="./" aria-label="erl-zen home"><img src="icon.svg" alt="" width="26" height="26"><span>erl-zen</span></a>
     <nav class="nav-links" aria-label="Main">
+      <a href="#why">Why</a>
       <a href="#features">Features</a>
       <a href="#review">Review</a>
       <a href="rules.html">Rules</a>
@@ -106,6 +107,43 @@
     <div class="reveal"><b>9</b><span>areas, from style to distribution</span></div>
     <div class="reveal"><b>2</b><span>hooks: lint on edit, build at end of turn</span></div>
     <div class="reveal"><b>0</b><span>config files to add</span></div>
+  </div>
+</section>
+
+<section id="why" class="block">
+  <div class="wrap">
+    <header class="head reveal">
+      <p class="eyebrow">Why erl-zen</p>
+      <h2>What a linter and a generic prompt <em>don't give you.</em></h2>
+      <p class="sub">Five reasons, each one checkable in the repo.</p>
+    </header>
+    <ol class="why">
+      <li class="reveal">
+        <span class="n">01</span>
+        <div><h3>It checks your OTP release before it writes</h3><p>Claude reads <code>minimum_otp_vsn</code>, <code>.tool-versions</code>, <code>.erlang-version</code> or the CI matrix, then uses <code>maybe</code>, sigils or the <code>json</code> module only where that release has them.</p></div>
+        <span class="proof"><span class="stamp">VER-01</span><span class="stamp">VER-14</span></span>
+      </li>
+      <li class="reveal">
+        <span class="n">02</span>
+        <div><h3>It covers what a linter can't see</h3><p>123 of the 137 rules have no elvis check: unsupervised processes, slow work inside <code>handle_call</code>, a <code>handle_info</code> with no catch-all clause.</p></div>
+        <span class="proof"><span class="stamp">OTP-02</span><span class="stamp">OTP-10</span><span class="stamp">OTP-11</span></span>
+      </li>
+      <li class="reveal">
+        <span class="n">03</span>
+        <div><h3>Every rule cites the Erlang docs</h3><p>Each rule has an ID, a threshold and a link to its source, such as the Efficiency Guide or the <code>gen_server</code> docs, so a finding points to the docs.</p></div>
+        <span class="proof"><a class="stamp" href="rules.html">137 sources</a></span>
+      </li>
+      <li class="reveal">
+        <span class="n">04</span>
+        <div><h3>Legacy code stays quiet</h3><p>The lint hook runs elvis before and after each edit and reports only what that edit added, matched by rule and function. The review keeps findings to changed lines.</p></div>
+        <span class="proof"><span class="stamp">elvis-check.sh</span></span>
+      </li>
+      <li class="reveal">
+        <span class="n">05</span>
+        <div><h3>Your repo's rules win</h3><p>Claude never edits your <code>elvis.config</code>, never adds <code>-elvis</code> suppressions or new tools, and leaves code outside the task alone.</p></div>
+        <span class="proof"><span class="stamp">TL-09</span></span>
+      </li>
+    </ol>
   </div>
 </section>
 

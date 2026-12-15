@@ -14,7 +14,7 @@
 [![Stars](https://img.shields.io/github/stars/dat1368/erl-zen?style=flat&logo=github&color=e5484d)](https://github.com/dat1368/erl-zen/stargazers)
 [![Sponsor](https://img.shields.io/badge/Sponsor-%E2%99%A5-ea4aaa?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/datnguyen-tt)
 
-**[Website](https://dat1368.github.io/erl-zen/)** · [Install](#install) · [Usage](#usage) · [Hooks](#hooks) · [Rule index](#rule-index) · [FAQ](#faq) · [Releases](https://github.com/dat1368/erl-zen/releases)
+**[Website](https://dat1368.github.io/erl-zen/)** · [Why](#why-erl-zen) · [Install](#install) · [Usage](#usage) · [Hooks](#hooks) · [Rule index](#rule-index) · [FAQ](#faq) · [Releases](https://github.com/dat1368/erl-zen/releases)
 
 </div>
 
@@ -40,6 +40,14 @@ In Claude Code:
 That's it. Run `/reload-plugins` or start a new session. From a shell: `claude plugin marketplace add dat1368/erl-zen`, then `claude plugin install erl-zen@erl-zen`.
 
 Optional: install elvis to turn on the lint hook (see [Hooks](#hooks)). Without it, the skills and the build check still work.
+
+## Why erl-zen
+
+- **It checks your OTP release before it writes.** Claude reads `minimum_otp_vsn`, `.tool-versions`, `.erlang-version` or the CI matrix, then uses `maybe`, sigils or the `json` module only where that release has them ([VER-01 to VER-14](skills/erl-zen/references/otp-versions.md)).
+- **It covers what a linter can't see.** 123 of the 137 rules have no elvis check, for example unsupervised processes ([OTP-02](skills/erl-zen/references/otp-design.md)), slow work inside `handle_call` ([OTP-10](skills/erl-zen/references/otp-design.md)) and a `handle_info` with no catch-all clause ([OTP-11](skills/erl-zen/references/otp-design.md)).
+- **Every rule cites the Erlang docs.** Each of the 137 rules has an ID, a threshold and a link to its source, such as the Efficiency Guide or the `gen_server` docs, so a review finding points to the docs ([rule index](https://dat1368.github.io/erl-zen/rules.html)).
+- **Legacy code stays quiet.** The lint hook runs elvis before and after each edit and reports only what that edit added, matched by rule and function ([`hooks/elvis-check.sh`](hooks/elvis-check.sh)). The review skill keeps findings to changed lines.
+- **Your repo's rules win.** Claude never edits your `elvis.config`, never adds `-elvis` suppressions or new tools, and leaves code outside the task alone ([TL-09](skills/erl-zen/references/tooling.md), [`SKILL.md`](skills/erl-zen/SKILL.md)).
 
 ## Usage
 
