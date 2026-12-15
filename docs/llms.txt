@@ -11,6 +11,7 @@ Install in Claude Code: `/plugin marketplace add dat1368/erl-zen` then `/plugin 
 - [README](https://github.com/dat1368/erl-zen/blob/main/README.md): install, usage, hooks, settings, rule index, FAQ
 - [Main skill](https://github.com/dat1368/erl-zen/blob/main/skills/erl-zen/SKILL.md): when Claude loads it and how rules are applied
 - [Review skill](https://github.com/dat1368/erl-zen/blob/main/skills/erl-zen-review/SKILL.md): diff review with rule IDs
+- [Rule index](https://dat1368.github.io/erl-zen/rules.html): searchable table of all rules with ID, minimum OTP and elvis check
 
 ## Rule references
 

@@ -29,51 +29,297 @@
   "keywords": "erlang, otp, beam, claude code, claude code plugin, agent skills, code review, elvis, rebar3"
 }
 </script>
-<style>
-  body { font: 16px/1.6 system-ui, -apple-system, Segoe UI, sans-serif; max-width: 760px; margin: 0 auto; padding: 2rem 1.25rem; color: #1f2328; }
-  h1 { font-size: 2rem; margin-bottom: .25rem; }
-  h2 { margin-top: 2rem; border-bottom: 1px solid #d0d7de; padding-bottom: .25rem; }
-  pre { background: #f6f8fa; padding: .75rem 1rem; overflow-x: auto; border-radius: 6px; }
-  code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .9em; }
-  a { color: #a90533; }
-  .lead { font-size: 1.15rem; color: #57606a; }
-</style>
+<meta name="theme-color" content="#f3efe6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b0c0f" media="(prefers-color-scheme: dark)">
+<meta name="color-scheme" content="light dark">
+<link rel="preload" href="fonts/instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css">
 </head>
 <body>
-<header>
-  <h1>erl-zen</h1>
-  <p class="lead">Claude Code skills and hooks for writing and reviewing Erlang/OTP code.</p>
-  <p><a href="https://github.com/dat1368/erl-zen">GitHub</a> · <a href="https://github.com/dat1368/erl-zen/releases">Releases</a> · <a href="https://github.com/dat1368/erl-zen#rule-index">Rule index</a> · Apache-2.0</p>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="nav">
+  <div class="wrap nav-in">
+    <a class="brand" href="./" aria-label="erl-zen home"><img src="icon.svg" alt="" width="26" height="26"><span>erl-zen</span></a>
+    <nav class="nav-links" aria-label="Main">
+      <a href="#features">Features</a>
+      <a href="#review">Review</a>
+      <a href="rules.html">Rules</a>
+      <a href="#faq">FAQ</a>
+    </nav>
+    <a class="gh" href="https://github.com/dat1368/erl-zen">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 005.47 7.59c.4.07.55-.17.55-.38v-1.34c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.72 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 014 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.66 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+      <span>GitHub</span>
+    </a>
+  </div>
 </header>
 
-<main>
-<p>erl-zen is a Claude Code plugin that helps Claude write and review Erlang/OTP code: processes, <code>gen_server</code>, supervisors, ETS, error handling, performance and the OTP 27/28 <code>maybe</code> expression. It works with rebar3 and erlang.mk projects on the BEAM.</p>
+<main id="main">
 
-<h2>Install</h2>
-<p>In Claude Code:</p>
-<pre><code>/plugin marketplace add dat1368/erl-zen
-/plugin install erl-zen@erl-zen</code></pre>
-<p>Skills only: <code>npx skills add dat1368/erl-zen</code>.</p>
+<section class="hero">
+  <svg class="enso" viewBox="0 0 600 600" aria-hidden="true" focusable="false">
+    <defs>
+      <linearGradient id="ink" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" style="stop-color: var(--accent); stop-opacity: .95"/>
+        <stop offset="1" style="stop-color: var(--accent-2); stop-opacity: .5"/>
+      </linearGradient>
+    </defs>
+    <path class="enso-main" d="M 382 78 A 228 228 0 1 0 520 196" pathLength="1"/>
+    <path class="enso-echo" d="M 262 96 A 200 200 0 0 0 112 228" pathLength="1"/>
+  </svg>
+  <div class="wrap hero-in">
+    <p class="pill rise" style="--d:0"><span class="seal-dot" aria-hidden="true"></span>Claude Code plugin &middot; v0.1.0</p>
+    <h1 class="rise" style="--d:1">Write Erlang<br><em>the OTP way.</em></h1>
+    <p class="lead rise" style="--d:2">erl-zen gives Claude Code 137 short Erlang/OTP rules, lints every edit with elvis and checks that your rebar3 or erlang.mk project still builds before Claude hands the turn back.</p>
+    <div class="install rise" style="--d:3">
+      <div class="install-bar"><span>Install in Claude Code</span><button class="copy" type="button" data-copy="/plugin marketplace add dat1368/erl-zen&#10;/plugin install erl-zen@erl-zen"><span class="copy-label">Copy</span></button></div>
+      <pre><code><span class="p">&rsaquo;</span> /plugin marketplace add <b>dat1368/erl-zen</b>
+<span class="p">&rsaquo;</span> /plugin install <b>erl-zen@erl-zen</b></code></pre>
+    </div>
+    <div class="actions rise" style="--d:4">
+      <a class="btn btn-solid" href="https://github.com/dat1368/erl-zen#readme">Read the docs <span aria-hidden="true">&rarr;</span></a>
+      <a class="btn btn-ghost" href="rules.html">Browse all 137 rules</a>
+    </div>
+    <ul class="meta rise" style="--d:5" aria-label="Compatibility">
+      <li><i class="ok" aria-hidden="true"></i>CI on OTP 27 &amp; 28</li>
+      <li>rebar3</li>
+      <li>erlang.mk</li>
+      <li>elvis</li>
+      <li>Apache-2.0</li>
+    </ul>
+  </div>
+</section>
 
-<h2>What you get</h2>
-<ul>
-  <li><strong>erl-zen skill</strong>: 137 short rules with IDs (style, efficiency, OTP design, concurrency, distribution, testing, tooling, debugging, OTP versions). Claude loads it by itself when you work on Erlang files.</li>
-  <li><strong>erl-zen-review skill</strong>: <code>/erl-zen:erl-zen-review</code> reviews a branch, commit range or PR and lists findings with rule IDs. Read-only.</li>
-  <li><strong>Lint hook</strong>: runs elvis before and after each edit of a <code>.erl</code> or <code>.hrl</code> file and reports only what the edit added.</li>
-  <li><strong>Build hook</strong>: compiles the project (and runs xref for rebar3) when Claude finishes a turn, and sends <code>file:line</code> errors back to fix.</li>
-</ul>
+<section class="showcase">
+  <div class="wrap">
+    <figure class="window loop" aria-label="Example: Claude edits user.erl, the elvis hook reports one new nesting issue with rule STY-01, Claude flattens the case and the build check passes">
+      <div class="window-bar"><i></i><i></i><i></i><span>claude &mdash; my_app</span><em>feedback loop</em></div>
+<pre><span class="l"><span class="c-m"># Claude edits src/user.erl</span></span><span class="l"><span class="c-b">Edit</span>  src/user.erl  <span class="c-g">+14</span> <span class="c-r">&minus;3</span></span><span class="l"> </span><span class="l"><span class="c-y">erl-zen</span>  elvis found 1 new issue in src/user.erl</span><span class="l">         <span class="c-r">no_deep_nesting</span> in find_user/2</span><span class="l">         <span class="c-m">see</span> <span class="stamp">STY-01</span> <span class="c-m">keep nesting to two levels</span></span><span class="l"> </span><span class="l"><span class="c-m"># Claude flattens the case into function heads</span></span><span class="l"><span class="c-b">Edit</span>  src/user.erl  <span class="c-g">+9</span> <span class="c-r">&minus;12</span></span><span class="l"><span class="c-g">&#10003;</span> elvis      no new issues</span><span class="l"><span class="c-g">&#10003;</span> rebar3     compile</span><span class="l"><span class="c-g">&#10003;</span> xref       no undefined calls<span class="cursor" aria-hidden="true"></span></span></pre>
+    </figure>
+  </div>
+</section>
 
-<h2>FAQ</h2>
-<h3>Does erl-zen work with Elixir?</h3>
-<p>No. It is for Erlang only and does not apply to <code>.ex</code> or <code>.exs</code> files.</p>
-<h3>Which OTP versions does it support?</h3>
-<p>The rules cover OTP 25 and newer, and Claude only uses features your project's target OTP has. The hooks need OTP 27 or newer on the host.</p>
-<h3>Do I need elvis?</h3>
-<p>No. The skills and the build check work without it; elvis only turns on the lint hook.</p>
+<section class="numbers">
+  <div class="wrap nums">
+    <div class="reveal"><b>137</b><span>rules with IDs, thresholds and sources</span></div>
+    <div class="reveal"><b>9</b><span>areas, from style to distribution</span></div>
+    <div class="reveal"><b>2</b><span>hooks: lint on edit, build at end of turn</span></div>
+    <div class="reveal"><b>0</b><span>config files to add</span></div>
+  </div>
+</section>
+
+<section id="features" class="block">
+  <div class="wrap">
+    <header class="head reveal">
+      <p class="eyebrow">What you get</p>
+      <h2>Two skills, two hooks, <em>one install.</em></h2>
+      <p class="sub">Claude picks up the rules by itself when you open an Erlang file. The hooks catch mistakes on the edit that made them, not three commits later in CI.</p>
+    </header>
+    <div class="bento">
+      <article class="tile tile-rules reveal">
+        <p class="tag">skill &middot; erl-zen</p>
+        <h3>A playbook Claude actually follows</h3>
+        <p>137 short rules with IDs, thresholds and sources. Claude reads your target OTP first and only uses what it has.</p>
+        <ul class="rule-list">
+          <li><span class="stamp">OTP-02</span><span>Supervise every long-lived process</span></li>
+          <li><span class="stamp">OTP-09</span><span>Give every <code>call</code> an explicit timeout</span></li>
+          <li><span class="stamp">CON-03</span><span>Give every reply <code>receive</code> an <code>after</code> clause</span></li>
+          <li><span class="stamp">EFF-03</span><span>Build binaries by appending, or as iolists</span></li>
+          <li><span class="stamp">VER-02</span><span><code>maybe</code> by OTP release: 25, 26, 27</span></li>
+        </ul>
+      </article>
+      <article class="tile tile-review reveal">
+        <p class="tag">skill &middot; review</p>
+        <h3>Diff review with rule IDs</h3>
+        <p><code>/erl-zen:erl-zen-review</code> on a branch, range or PR. Ranked findings, each with a fix. Read-only.</p>
+      </article>
+      <article class="tile tile-lint reveal">
+        <p class="tag">hook &middot; on edit</p>
+        <h3>Only what the edit added</h3>
+        <p>elvis runs before and after each edit. Old findings and moved lines stay quiet.</p>
+      </article>
+      <article class="tile tile-build reveal">
+        <p class="tag">hook &middot; end of turn</p>
+        <h3>Still builds? Checked.</h3>
+        <p>rebar3 or erlang.mk compile, xref when configured, and <code>file:line</code> errors sent back to Claude to fix.</p>
+      </article>
+      <article class="tile tile-conv reveal">
+        <p class="tag">your repo wins</p>
+        <h3>Your conventions first</h3>
+        <p>Your <code>elvis.config</code>, <code>AGENTS.md</code>, <code>CLAUDE.md</code> and neighbouring code override the plugin's defaults.</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="block flow">
+  <div class="wrap">
+    <header class="head reveal">
+      <p class="eyebrow">How it works</p>
+      <h2>A violation, a rule, <em>a better next step.</em></h2>
+    </header>
+    <ol class="steps">
+      <li class="reveal"><span class="n">01</span><h3>Edit</h3><p>Claude edits an Erlang file. The hook notes what elvis already reports there.</p></li>
+      <li class="reveal"><span class="n">02</span><h3>Check</h3><p>Only issues this edit added come back, matched by rule and function, not line number.</p></li>
+      <li class="reveal"><span class="n">03</span><h3>Fix</h3><p>Claude fixes it with the matching rule. At the end of the turn, the project builds.</p></li>
+    </ol>
+  </div>
+</section>
+
+<section id="review" class="block">
+  <div class="wrap split">
+    <div class="reveal">
+      <p class="eyebrow">Review</p>
+      <h2>Reviews that <em>cite the rule</em> they apply.</h2>
+      <p class="sub">Point the review skill at a branch, a commit range or a PR. It reads your target OTP, then walks every rule file against the changed lines.</p>
+      <ul class="ticks">
+        <li>Findings only on lines the diff adds or changes</li>
+        <li>Blocker, Major, Minor or Nit, each with a fix</li>
+        <li>Pre-existing issues listed apart</li>
+        <li>elvis, compile and xref when the branch is checked out</li>
+      </ul>
+    </div>
+    <figure class="window reveal">
+      <div class="window-bar"><i></i><i></i><i></i><span>/erl-zen:erl-zen-review feature/session-cache</span></div>
+<pre><span class="c-m">Target feature/session-cache, base main, OTP 27
+(minimum_otp_vsn). Ran elvis, compile, xref.</span>
+
+<span class="sev sev-major">Major</span>
+src/session_srv.erl:42  <span class="stamp">OTP-09</span>
+  <span class="c-m">gen_server:call to the DB owner uses the
+  default 5 s timeout. Pass an explicit timeout.</span>
+src/session_cache.erl:18  <span class="stamp">OTP-02</span>
+  <span class="c-m">cache owner is spawned outside the supervision
+  tree. Add it as a child of session_sup.</span>
+
+<span class="sev sev-minor">Minor</span>
+src/session_srv.erl:77  <span class="stamp">STY-01</span>
+  <span class="c-m">nesting depth 3 in handle_call/3. Use function heads.</span>
+
+<span class="c-m">Blocker 0 &middot; Major 2 &middot; Minor 1 &middot; Nit 0</span></pre>
+      <figcaption>Illustrative output in the review skill's format.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section id="rules" class="block">
+  <div class="wrap">
+    <header class="head reveal">
+      <p class="eyebrow">Rule index</p>
+      <h2>137 rules across <em>nine areas</em> of Erlang/OTP.</h2>
+      <p class="sub">Every rule has an ID you can cite in a review. Search them all, with the oldest OTP release each applies to and the elvis check that reports it.</p>
+    </header>
+    <ol class="toc reveal">
+      <li><a href="rules.html#STY-01"><span class="k">STY</span><span class="t">Style</span><span class="d">nesting, function heads, <code>maybe</code> chains</span><span class="c">29</span></a></li>
+      <li><a href="rules.html#EFF-01"><span class="k">EFF</span><span class="t">Efficiency</span><span class="d">binaries, lists, maps, NIFs, profiling</span><span class="c">22</span></a></li>
+      <li><a href="rules.html#OTP-01"><span class="k">OTP</span><span class="t">OTP design</span><span class="d">behaviours, supervisors, call timeouts</span><span class="c">20</span></a></li>
+      <li><a href="rules.html#VER-01"><span class="k">VER</span><span class="t">OTP versions</span><span class="d">which release added each feature</span><span class="c">14</span></a></li>
+      <li><a href="rules.html#CON-01"><span class="k">CON</span><span class="t">Concurrency</span><span class="d">processes, links, monitors, ETS</span><span class="c">12</span></a></li>
+      <li><a href="rules.html#DST-01"><span class="k">DST</span><span class="t">Distribution</span><span class="d">nodes, <code>erpc</code>, <code>pg</code>, netsplits</span><span class="c">10</span></a></li>
+      <li><a href="rules.html#TST-01"><span class="k">TST</span><span class="t">Testing</span><span class="d">EUnit, Common Test, PropEr</span><span class="c">10</span></a></li>
+      <li><a href="rules.html#TL-01"><span class="k">TL</span><span class="t">Tooling</span><span class="d">rebar3, Dialyzer, xref, elvis</span><span class="c">10</span></a></li>
+      <li><a href="rules.html#DBG-01"><span class="k">DBG</span><span class="t">Debugging</span><span class="d">crash dumps, observer, recon</span><span class="c">10</span></a></li>
+    </ol>
+    <p class="center reveal"><a class="btn btn-ghost" href="rules.html">Search the rule index <span aria-hidden="true">&rarr;</span></a></p>
+  </div>
+</section>
+
+<section class="block">
+  <div class="wrap">
+    <header class="head reveal">
+      <p class="eyebrow">Compatibility</p>
+      <h2>Fits the project <em>you already have.</em></h2>
+    </header>
+    <dl class="compat reveal">
+      <div><dt>OTP 25+</dt><dd>Rules cover OTP 25 and newer, gated by your target release.</dd></div>
+      <div><dt>OTP 27+ for hooks</dt><dd>The hooks need OTP 27 or newer on the host. CI runs 27 and 28.</dd></div>
+      <div><dt>rebar3 &amp; erlang.mk</dt><dd>The build check detects your tool and uses its own commands.</dd></div>
+      <div><dt>Skills only</dt><dd><code>npx skills add dat1368/erl-zen</code> if you prefer no hooks.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section id="faq" class="block">
+  <div class="wrap faq-grid">
+    <header class="head reveal">
+      <p class="eyebrow">FAQ</p>
+      <h2>Good <em>questions.</em></h2>
+    </header>
+    <div class="faq reveal">
+      <details>
+        <summary><h3>Does erl-zen work with Elixir?</h3></summary>
+        <p>No. It is for Erlang only and does not apply to <code>.ex</code> or <code>.exs</code> files.</p>
+      </details>
+      <details>
+        <summary><h3>Which OTP versions does it support?</h3></summary>
+        <p>The rules cover OTP 25 and newer, and Claude only uses features your project's target OTP has. The hooks need OTP 27 or newer on the host.</p>
+      </details>
+      <details>
+        <summary><h3>Do I need elvis?</h3></summary>
+        <p>No. The skills and the build check work without it; elvis only turns on the lint hook.</p>
+      </details>
+      <details>
+        <summary><h3>Will it change my code style?</h3></summary>
+        <p>No. Your repo's <code>elvis.config</code>, <code>AGENTS.md</code> or <code>CLAUDE.md</code> and neighbouring code win over the plugin's defaults.</p>
+      </details>
+      <details>
+        <summary><h3>Does the review skill edit files or post comments?</h3></summary>
+        <p>No. It is read-only and runs only when you call it.</p>
+      </details>
+    </div>
+  </div>
+</section>
+
+<section class="cta">
+  <svg class="enso enso-cta" viewBox="0 0 600 600" aria-hidden="true" focusable="false"><path class="enso-main" d="M 382 78 A 228 228 0 1 0 520 196" pathLength="1"/></svg>
+  <div class="wrap cta-in reveal">
+    <h2>Let it crash.<br><em>Just not in review.</em></h2>
+    <p class="sub">Two commands in Claude Code, then open any Erlang project.</p>
+    <div class="install">
+      <div class="install-bar"><span>Install in Claude Code</span><button class="copy" type="button" data-copy="/plugin marketplace add dat1368/erl-zen&#10;/plugin install erl-zen@erl-zen"><span class="copy-label">Copy</span></button></div>
+      <pre><code><span class="p">&rsaquo;</span> /plugin marketplace add <b>dat1368/erl-zen</b>
+<span class="p">&rsaquo;</span> /plugin install <b>erl-zen@erl-zen</b></code></pre>
+    </div>
+    <div class="actions">
+      <a class="btn btn-solid" href="https://github.com/dat1368/erl-zen">Star on GitHub</a>
+      <a class="btn btn-ghost" href="https://github.com/dat1368/erl-zen/releases">Releases</a>
+    </div>
+  </div>
+</section>
 </main>
 
-<footer>
-  <p>Full documentation: <a href="https://github.com/dat1368/erl-zen#readme">README on GitHub</a>.</p>
+<footer class="foot">
+  <div class="wrap foot-in">
+    <div class="foot-brand"><img src="icon.svg" alt="" width="22" height="22"><span>erl-zen</span><small>Apache-2.0 &middot; by <a href="https://github.com/dat1368">dat1368</a></small></div>
+    <nav aria-label="Footer">
+      <a href="https://github.com/dat1368/erl-zen">GitHub</a>
+      <a href="https://github.com/dat1368/erl-zen#readme">Docs</a>
+      <a href="rules.html">Rule index</a>
+      <a href="https://github.com/dat1368/erl-zen/releases">Releases</a>
+      <a href="https://github.com/dat1368/erl-zen/issues">Issues</a>
+      <a href="llms.txt">llms.txt</a>
+    </nav>
+  </div>
 </footer>
+
+<script>
+document.querySelectorAll('.copy').forEach(function (b) {
+  var label = b.querySelector('.copy-label');
+  b.addEventListener('click', function () {
+    var t = b.getAttribute('data-copy');
+    var done = function () {
+      b.classList.add('done'); label.textContent = 'Copied';
+      setTimeout(function () { b.classList.remove('done'); label.textContent = 'Copy'; }, 1600);
+    };
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(t).then(done, function () {});
+    } else {
+      var a = document.createElement('textarea'); a.value = t; document.body.appendChild(a);
+      a.select(); try { document.execCommand('copy'); done(); } catch (e) {} a.remove();
+    }
+  });
+});
+</script>
 </body>
 </html>
