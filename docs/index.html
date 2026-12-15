@@ -302,6 +302,10 @@ src/session_srv.erl:77  <span class="stamp">STY-01</span>
         <p>No. Your repo's <code>elvis.config</code>, <code>AGENTS.md</code> or <code>CLAUDE.md</code> and neighbouring code win over the plugin's defaults.</p>
       </details>
       <details>
+        <summary><h3>Can I turn a rule off?</h3></summary>
+        <p>Yes. Ask Claude "turn off STY-05 for this repo", or list the IDs in <code>.erl-zen.config</code> at the project root: <code>{disable, ["STY-05"]}.</code> The skill, the review and the lint hook all skip them. Add <code>{extra_rules, ["docs/team.md"]}.</code> for your team's own rules.</p>
+      </details>
+      <details>
         <summary><h3>Does the review skill edit files or post comments?</h3></summary>
         <p>No. It is read-only and runs only when you call it.</p>
       </details>

@@ -1,6 +1,6 @@
 ---
 name: erl-zen
-description: Use when writing, editing, refactoring or reviewing Erlang/OTP code or project files (.erl, .hrl, .app.src, rebar.config, erlang.mk, sys.config, elvis.config), or when the task involves OTP behaviours (gen_server, gen_statem, supervisor, application), supervision trees, processes, messages, links and monitors, ETS or Mnesia, distributed Erlang, performance of BEAM code, EUnit or Common Test suites, Dialyzer, xref, elvis or rebar3 setup, debugging Erlang crashes, crash dumps, mailbox growth or memory leaks, or choosing which OTP-version features (maybe, sigils, json, tprof) are safe to use. Also use for slow or overloaded Erlang nodes, high latency, scheduler or memory problems. Not for Elixir-only code (.ex/.exs). Callable as /erl-zen:erl-zen (plugin install) or /erl-zen (skills-only install).
+description: Use when writing, editing, refactoring or reviewing Erlang/OTP code or project files (.erl, .hrl, .app.src, rebar.config, erlang.mk, sys.config, elvis.config), or when the task involves OTP behaviours (gen_server, gen_statem, supervisor, application), supervision trees, processes, messages, links and monitors, ETS or Mnesia, distributed Erlang, performance of BEAM code, EUnit or Common Test suites, Dialyzer, xref, elvis or rebar3 setup, debugging Erlang crashes, crash dumps, mailbox growth or memory leaks, or choosing which OTP-version features (maybe, sigils, json, tprof) are safe to use, or turning erl-zen rules off or on for a repo (.erl-zen.config). Also use for slow or overloaded Erlang nodes, high latency, scheduler or memory problems. Not for Elixir-only code (.ex/.exs). Callable as /erl-zen:erl-zen (plugin install) or /erl-zen (skills-only install).
 ---
 
 # erl-zen
@@ -22,7 +22,20 @@ Gate syntax and library use by `references/otp-versions.md`. The installed OTP i
 
 Repo `AGENTS.md`/`CLAUDE.md`, the repo's `elvis.config`, erlfmt config and neighbouring modules override this skill. Match what the surrounding code does. Do not add tools, flags or config the repo does not use (TL-09).
 
-## 3. Core rules (always apply)
+### Rule config: `.erl-zen.config`
+
+The repo may have `.erl-zen.config` (Erlang terms) next to `rebar.config` or higher up, up to the git root:
+
+```erlang
+{disable, ["STY-05", "OTP-15"]}.          % erl-zen rule IDs this repo does not follow
+{extra_rules, ["docs/erl-zen-team.md"]}.  % team rules, same format as references/*.md
+```
+
+- Read it before applying rules. Never apply or cite a disabled ID. Read every `extra_rules` file (paths relative to the config file) as one more reference; its IDs use the team's own prefix.
+- When the user asks to turn a rule off or on ("turn off STY-05 here"), edit this file: create it at the project root if missing, keep existing entries and comments, and put the user's reason in a `%` comment. Edit it only when asked; this is the one exception to TL-09.
+- If an ID in `disable` is not a heading in `references/`, tell the user once and ignore it.
+
+## 3. Core rules (always apply, unless disabled in `.erl-zen.config`)
 
 - STY-01: at most 2 levels of nested `case`/`if`/`receive`/`try`/`fun` in a function body; flatten with function heads, helpers or `maybe`.
 - STY-03: a chain of 2+ fallible `{ok, _}`/`{error, _}` steps uses `maybe` with `?=`. OTP 27+: freely; OTP 25-26: only if the repo already enables `maybe_expr`, never add the feature attribute or flag yourself; below 25: never (VER-02).
@@ -53,7 +66,7 @@ Read only the files the task touches. Several can apply at once.
 The plugin hooks lint each edited `.erl`/`.hrl` with elvis and, when the turn ends, compile the project and run xref when configured (rebar3 `xref_checks`; erlang.mk projects are compiled only); Dialyzer only with `ERL_ZEN_DIALYZER=1` and an existing PLT; tests never run. The hook needs elvis built from master at or after commit 4aa2540 (inaka/elvis#617), because release 6.0.0 fails with `--output-format parsable`; see the README. The repo's `elvis.config` replaces the plugin default. Set `ERL_ZEN_DISABLE_ELVIS=1` / `ERL_ZEN_DISABLE_BUILD=1` in the Claude Code process environment before starting it to turn a hook off; TL-10 lists every variable.
 
 - Fix findings your change introduced.
-- Never add `-elvis(...)` suppression attributes and never edit `elvis.config` unless the user asks.
+- Never add `-elvis(...)` suppression attributes and never edit `elvis.config` unless the user asks. Rules disabled in `.erl-zen.config` are already dropped from hook findings.
 - Pre-existing findings are not the task: leave them.
 - If you keep a finding on purpose (false positive, out of scope), say why in one line in your reply and move on.
 

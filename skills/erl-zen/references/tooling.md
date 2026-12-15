@@ -165,7 +165,7 @@ rebar3 compile && rebar3 xref && rebar3 dialyzer && rebar3 eunit
 ```
 
 ### TL-09 Do not add tools or configuration unasked
-- **Rule:** Do not add a plugin, a dependency, a formatter, a linter config, a new Makefile target or a CI step as part of an unrelated task. Do not edit the repo's `elvis.config`, add `-elvis(...)` suppressions or lower a Dialyzer or compiler setting to make a finding go away. If a tool is missing, say so and ask.
+- **Rule:** Do not add a plugin, a dependency, a formatter, a linter config, a new Makefile target or a CI step as part of an unrelated task. Do not edit the repo's `elvis.config`, add `-elvis(...)` suppressions or lower a Dialyzer or compiler setting to make a finding go away. If a tool is missing, say so and ask. When the user asks to turn an erl-zen rule off or on, edit `.erl-zen.config` (see SKILL.md section 2).
 - **Why:** Tooling changes affect every contributor and every CI run, and reviewers expect a bug fix to contain the fix. A suppression hides a finding the owners did not agree to hide.
 - **Source:** [elvis_core](https://github.com/inaka/elvis_core) (configuration)
 - **Min OTP:** 25

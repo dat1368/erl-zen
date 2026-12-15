@@ -34,7 +34,7 @@ Keep `.erl`, `.hrl`, `.app.src`, `rebar.config`, `erlang.mk`, `sys.config`, `elv
 
 ## 2. Read the rules
 
-Read `../erl-zen/SKILL.md` (relative to this file's directory): OTP detection (VER-01), project conventions win, core rules. Detect the target OTP the same way and gate findings by `../erl-zen/references/otp-versions.md`. Repo `AGENTS.md`/`CLAUDE.md`, `elvis.config` and neighbouring code override plugin defaults: do not flag what the repo deliberately does.
+Read `../erl-zen/SKILL.md` (relative to this file's directory): OTP detection (VER-01), project conventions win, core rules. Detect the target OTP the same way and gate findings by `../erl-zen/references/otp-versions.md`. Repo `AGENTS.md`/`CLAUDE.md`, `elvis.config` and neighbouring code override plugin defaults: do not flag what the repo deliberately does. Read the repo's `.erl-zen.config` if present (format in `../erl-zen/SKILL.md` section 2): never report a disabled ID, and add its `extra_rules` files to the references walked in step 4. Never edit that file here.
 
 ## 3. Checks on the checked-out tree
 
@@ -49,7 +49,7 @@ Keep only findings on changed lines; the rest are pre-existing. Never run tests;
 
 ## 4. Walk every reference against the diff
 
-Read each file in `../erl-zen/references/` and check the changed lines: `style.md`, `efficiency.md`, `otp-design.md`, `concurrency.md`, `distribution.md`, `testing.md`, `tooling.md`, `debugging.md`, `otp-versions.md`. Include the pitfall entries in `otp-design.md`, `concurrency.md` and `distribution.md` even when the diff looks small. Cite only IDs that exist as headings there; a finding with no fitting rule uses `-` as RULE-ID.
+Read each file in `../erl-zen/references/` and check the changed lines: `style.md`, `efficiency.md`, `otp-design.md`, `concurrency.md`, `distribution.md`, `testing.md`, `tooling.md`, `debugging.md`, `otp-versions.md`. Include the pitfall entries in `otp-design.md`, `concurrency.md` and `distribution.md` even when the diff looks small. Cite only IDs that exist as headings there or in an `extra_rules` file; a finding with no fitting rule uses `-` as RULE-ID.
 
 ## 5. Report
 
@@ -66,4 +66,4 @@ Severities, one section each, omit empty ones:
 
 Then `Pre-existing (not introduced by this diff)`: a short list of `file:line — RULE-ID`, no fixes.
 
-Open with one line: target, diff base, OTP version used, checks run or skipped (and why). Close with counts per severity. If there are no findings, say so.
+Open with one line: target, diff base, OTP version used, checks run or skipped (and why), and the IDs skipped by `.erl-zen.config`, if any. Close with counts per severity. If there are no findings, say so.

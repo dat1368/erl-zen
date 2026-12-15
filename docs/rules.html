@@ -1319,10 +1319,10 @@
   <td class="otp">25</td>
   <td class="elvis"></td>
 </tr>
-<tr id="TL-09" data-area="TL" data-text="tl-09 do not add tools or configuration unasked do not add a plugin, a dependency, a formatter, a linter config, a new makefile target or a ci step as part of an unrelated task. do not edit the repo&#x27;s elvis.config, add -elvis(...) suppressions or lower a dialyzer or compiler setting to make a finding go away. if a tool is missing, say so and ask. not lintable">
+<tr id="TL-09" data-area="TL" data-text="tl-09 do not add tools or configuration unasked do not add a plugin, a dependency, a formatter, a linter config, a new makefile target or a ci step as part of an unrelated task. do not edit the repo&#x27;s elvis.config, add -elvis(...) suppressions or lower a dialyzer or compiler setting to make a finding go away. if a tool is missing, say so and ask. when the user asks to turn an erl-zen rule off or on, edit .erl-zen.config (see skill.md section 2). not lintable">
   <td class="id"><a href="#TL-09"><span class="stamp">TL-09</span></a></td>
   <td class="rule"><a class="t" href="https://github.com/dat1368/erl-zen/blob/main/skills/erl-zen/references/tooling.md#tl-09-do-not-add-tools-or-configuration-unasked">Do not add tools or configuration unasked</a>
-    <p>Do not add a plugin, a dependency, a formatter, a linter config, a new Makefile target or a CI step as part of an unrelated task. Do not edit the repo&#x27;s <code>elvis.config</code>, add <code>-elvis(...)</code> suppressions or lower a Dialyzer or compiler setting to make a finding go away. If a tool is missing, say so and ask.</p>
+    <p>Do not add a plugin, a dependency, a formatter, a linter config, a new Makefile target or a CI step as part of an unrelated task. Do not edit the repo&#x27;s <code>elvis.config</code>, add <code>-elvis(...)</code> suppressions or lower a Dialyzer or compiler setting to make a finding go away. If a tool is missing, say so and ask. When the user asks to turn an erl-zen rule off or on, edit <code>.erl-zen.config</code> (see SKILL.md section 2).</p>
     <details><summary>Why</summary><p>Tooling changes affect every contributor and every CI run, and reviewers expect a bug fix to contain the fix. A suppression hides a finding the owners did not agree to hide.</p></details>
   </td>
   <td class="area">Tooling</td>

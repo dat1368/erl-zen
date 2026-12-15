@@ -154,6 +154,20 @@ Headless runs (`claude -p --plugin-dir <dir>`) of the review skill also need `--
 
 Project settings win over the plugin defaults: the repo's `elvis.config`, `CLAUDE.md` and `AGENTS.md`, the erlfmt config, and the style of neighbouring code. The skill does not add tools, flags or config the repository does not already use.
 
+### Turn rules off or add team rules
+
+Put `.erl-zen.config` at the project root (Erlang terms, commit it so the whole team shares it):
+
+```erlang
+{disable, ["STY-05", "OTP-15"]}.          % rule IDs this repo does not follow
+{extra_rules, ["docs/erl-zen-team.md"]}.  % your own rules, same format as references/*.md
+```
+
+- **From chat:** ask Claude "turn off STY-05 for this repo". It edits `.erl-zen.config` and notes your reason in a comment. It changes this file only when you ask.
+- **By hand:** edit the file; IDs are in the [rule index](#rule-index).
+- **What it affects:** the skill skips disabled rules, `/erl-zen:erl-zen-review` does not report them, and the lint hook drops elvis findings whose rules are all disabled. An unknown ID gives a one-time note.
+- **Team rules:** each rule is a `### TEAM-01 Title` heading with `- **Rule:**` and `- **Why:**` lines, like the files in `skills/erl-zen/references/`. Claude applies them and the review cites their IDs.
+
 ## OTP versions
 
 Rule content covers OTP 25 and newer. `references/otp-versions.md` lists the first OTP release of each feature, so Claude only uses what the project's target OTP supports. The target is read from `minimum_otp_vsn`, `.tool-versions`, `.erlang-version` or the CI config. Tested locally with OTP 27 and 28. The default elvis config targets the current `elvis_core`. Hook enforcement needs OTP 27 or newer on the host (elvis 6); the skill's guidance covers OTP 25 and newer.
