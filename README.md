@@ -14,7 +14,7 @@
 [![Stars](https://img.shields.io/github/stars/dat1368/erl-zen?style=flat&logo=github&color=e5484d)](https://github.com/dat1368/erl-zen/stargazers)
 [![Sponsor](https://img.shields.io/badge/Sponsor-%E2%99%A5-ea4aaa?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/datnguyen-tt)
 
-[Install](#install) · [Usage](#usage) · [Hooks](#hooks) · [Rule index](#rule-index) · [FAQ](#faq) · [Releases](https://github.com/dat1368/erl-zen/releases)
+**[Website](https://dat1368.github.io/erl-zen/)** · [Install](#install) · [Usage](#usage) · [Hooks](#hooks) · [Rule index](#rule-index) · [FAQ](#faq) · [Releases](https://github.com/dat1368/erl-zen/releases)
 
 </div>
 
