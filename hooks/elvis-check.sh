@@ -87,17 +87,20 @@ find_config() {
   find_up elvis.config || printf '%s' "$plugin_root/config/elvis.config"
 }
 
-# Rules turned off in the repo's .erl-zen.config: elvis findings whose every
-# erl-zen rule is disabled are dropped; unknown IDs are noted once.
+# Rules turned off in the repo's .erl-zen.config or the user's
+# ~/.config/erl-zen/config: elvis findings whose every erl-zen rule is
+# disabled are dropped; unknown IDs are noted once.
 off_rules=""
 unknown_ids=""
-if rule_cfg="$(find_up .erl-zen.config)"; then
-  rule_config_ids "$rule_cfg" > "$tmp.ids"
-  if [ -s "$tmp.ids" ]; then
-    disabled_elvis_rules "$plugin_root/skills/erl-zen/references" "$tmp.ids" > "$tmp.off"
-    grep -q '^R' "$tmp.off" && off_rules=1
-    unknown_ids="$(awk -F'\t' '$1 == "U" { print $2 }' "$tmp.off" | sort | tr '\n' ' ')"
-  fi
+user_rule_cfg="${XDG_CONFIG_HOME:-$HOME/.config}/erl-zen/config"
+{
+  rule_cfg="$(find_up .erl-zen.config)" && rule_config_ids "$rule_cfg"
+  [ -f "$user_rule_cfg" ] && rule_config_ids "$user_rule_cfg"
+} | sort -u > "$tmp.ids"
+if [ -s "$tmp.ids" ]; then
+  disabled_elvis_rules "$plugin_root/skills/erl-zen/references" "$tmp.ids" > "$tmp.off"
+  grep -q '^R' "$tmp.off" && off_rules=1
+  unknown_ids="$(awk -F'\t' '$1 == "U" { print $2 }' "$tmp.off" | sort | tr '\n' ' ')"
 fi
 
 # lint_file <outfile>: writes RULE<TAB>FUNCTION<TAB>LINE<TAB>MESSAGE lines.
@@ -179,7 +182,7 @@ esac
 [ "${ERL_ZEN_DISABLE_ELVIS:-}" = 1 ] && exit 0
 [ -f "$file" ] || exit 0
 
-[ -n "$unknown_ids" ] && notify_once notified-unknown-ids "erl-zen: .erl-zen.config disables rule IDs that do not exist: ${unknown_ids% }. Check the IDs in the rule index."
+[ -n "$unknown_ids" ] && notify_once notified-unknown-ids "erl-zen: the rule config (.erl-zen.config or ~/.config/erl-zen/config) turns off rule IDs that do not exist: ${unknown_ids% }. Check the IDs in the rule index."
 lint_file "$tmp.after"
 rc=$?
 case "$rc" in

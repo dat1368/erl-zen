@@ -1,6 +1,6 @@
 {
   "name": "erl-zen",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Claude Code skills and hooks for writing and reviewing Erlang/OTP code: 137 rules, elvis lint on edit, rebar3/erlang.mk build check",
   "author": { "name": "erl-zen contributors", "url": "https://github.com/dat1368/erl-zen" },
   "license": "Apache-2.0",

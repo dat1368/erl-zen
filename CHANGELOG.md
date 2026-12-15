@@ -2,11 +2,13 @@
 
 All notable changes to erl-zen are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.2.0] - unreleased
 
 ### Added
 
-- `.erl-zen.config` at the project root: `{disable, [...]}` turns rules off for the skill, the review and the lint hook, and `{extra_rules, [...]}` adds team rules. Claude edits it when asked "turn off STY-05 for this repo".
+- `.erl-zen.config` at the project root: `{disable, [...]}` turns rules off for the skill, the review and the lint hook, and `{extra_rules, [...]}` adds team rules.
+- `/erl-zen:rules`: lists the rules turned off, and `off <ID>` / `on <ID>` edit `.erl-zen.config`. With `--user` it edits `~/.config/erl-zen/config`, which applies only to you. Claude runs it when asked "turn off STY-05 for this repo".
+- `/erl-zen:erl-zen-review` ends its findings with one line on how to turn a rule off.
 
 ## [0.1.1] - unreleased
 
