@@ -1,0 +1,34 @@
+name: Rule proposal
+description: Suggest a new rule or a change to an existing one.
+body:
+  - type: input
+    id: title
+    attributes:
+      label: Rule, in one short sentence
+      placeholder: Give every gen_server:call an explicit timeout
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options: [Style, Efficiency, OTP design, OTP versions, Concurrency, Distribution, Testing, Tooling, Debugging]
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why
+      description: What goes wrong without it.
+    validations:
+      required: true
+  - type: textarea
+    id: examples
+    attributes:
+      label: BAD and GOOD examples
+      render: erlang
+  - type: input
+    id: source
+    attributes:
+      label: Source
+      description: Link to OTP docs, erlang.org or a well-known guide.

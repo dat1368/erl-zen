@@ -1,0 +1,22 @@
+name: Bug
+description: A hook fails, hangs or prints something it should not.
+body:
+  - type: dropdown
+    id: part
+    attributes:
+      label: Which part
+      options: [elvis hook (on edit), build check (end of turn), erl-zen skill, erl-zen-review skill, install]
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: Include the hook output if there is any.
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: OS, OTP version, build tool, elvis version
+      placeholder: macOS 15, OTP 28, rebar3 3.24, elvis 4aa2540

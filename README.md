@@ -14,7 +14,7 @@
 [![Stars](https://img.shields.io/github/stars/dat1368/erl-zen?style=flat&logo=github&color=e5484d)](https://github.com/dat1368/erl-zen/stargazers)
 [![Sponsor](https://img.shields.io/badge/Sponsor-%E2%99%A5-ea4aaa?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/datnguyen-tt)
 
-[Install](#install) · [Usage](#usage) · [Hooks](#hooks) · [Rule index](#rule-index) · [FAQ](#faq) · [Releases](https://github.com/dat1368/erl-zen/releases)
+**[Website](https://dat1368.github.io/erl-zen/)** · [Install](#install) · [Usage](#usage) · [Hooks](#hooks) · [Rule index](#rule-index) · [FAQ](#faq) · [Releases](https://github.com/dat1368/erl-zen/releases)
 
 </div>
 
@@ -23,6 +23,8 @@
 erl-zen is a Claude Code plugin that helps Claude write and review Erlang/OTP code: processes, `gen_server`, supervisors, ETS, error handling, performance and the OTP 27/28 `maybe` expression. It works with rebar3 and erlang.mk projects on the BEAM.
 
 The rules are short, with IDs, thresholds and sources. Two hooks lint each edit with elvis and check that the project still builds at the end of a turn.
+
+![Animated terminal: Claude edits src/user.erl, the elvis hook reports no_deep_nesting with rule STY-01, Claude flattens the case, then elvis, rebar3 compile and xref pass](assets/demo.svg)
 
 <p align="center"><img src="assets/flow.svg" alt="Flow diagram: Claude edits an Erlang file, the elvis lint hook reports the one violation the edit added, and Claude fixes it" width="100%"></p>
 

@@ -1,5 +1,6 @@
 {
   "name": "erl-zen",
+  "description": "Claude Code skills and hooks for writing and reviewing Erlang/OTP code",
   "owner": {
     "name": "erl-zen contributors"
   },

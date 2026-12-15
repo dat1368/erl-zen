@@ -1,0 +1,29 @@
+name: Wrong or noisy finding
+description: A rule, the elvis hook or the build check reported fine code, or missed bad code.
+body:
+  - type: input
+    id: rule
+    attributes:
+      label: Rule ID or elvis check
+      placeholder: STY-01 or no_deep_nesting
+    validations:
+      required: true
+  - type: textarea
+    id: code
+    attributes:
+      label: Code sample
+      description: The smallest code that shows the problem.
+      render: erlang
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: input
+    id: otp
+    attributes:
+      label: OTP version and build tool
+      placeholder: OTP 27, rebar3 3.24
