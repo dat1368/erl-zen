@@ -16,6 +16,7 @@ setup() {
   export ERL_ZEN_CACHE="$T/cache"
   export PATH="$ROOT/tests/stubs:$_ORIG_PATH"
   export CLAUDE_PLUGIN_ROOT="$ROOT"
+  export XDG_CONFIG_HOME="$T/xdg"
   unset ERL_ZEN_ELVIS ERL_ZEN_DISABLE_ELVIS ERL_ZEN_ELVIS_TIMEOUT
   unset ELVIS_STUB_MODE ELVIS_STUB_SLEEP ELVIS_STUB_LOG
   F="$T/proj/src/m.erl"
@@ -459,6 +460,17 @@ test_rule_config_multiline_and_unknown_id() {
   hook pre s1 "$F"
   hook post s1 "$F"
   assert_not_contains "$_out" "XYZ-99" "noted once"
+}
+
+test_rule_config_user_file() {
+  setup
+  mkdir -p "$XDG_CONFIG_HOME/erl-zen"
+  printf '%s\n' '{disable, ["STY-01"]}.' > "$XDG_CONFIG_HOME/erl-zen/config"
+  hook pre s1 "$F"
+  add_after "$F" "start() ->" "    %% VIOLATION no_deep_nesting"
+  hook post s1 "$F"
+  assert_eq 0 "$_rc" "exit"
+  assert_eq "" "$_err" "turned off in the user file"
 }
 
 run_tests

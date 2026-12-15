@@ -1,6 +1,6 @@
 ---
 name: erl-zen
-description: Use when writing, editing, refactoring or reviewing Erlang/OTP code or project files (.erl, .hrl, .app.src, rebar.config, erlang.mk, sys.config, elvis.config), or when the task involves OTP behaviours (gen_server, gen_statem, supervisor, application), supervision trees, processes, messages, links and monitors, ETS or Mnesia, distributed Erlang, performance of BEAM code, EUnit or Common Test suites, Dialyzer, xref, elvis or rebar3 setup, debugging Erlang crashes, crash dumps, mailbox growth or memory leaks, or choosing which OTP-version features (maybe, sigils, json, tprof) are safe to use, or turning erl-zen rules off or on for a repo (.erl-zen.config). Also use for slow or overloaded Erlang nodes, high latency, scheduler or memory problems. Not for Elixir-only code (.ex/.exs). Callable as /erl-zen:erl-zen (plugin install) or /erl-zen (skills-only install).
+description: Use when writing, editing, refactoring or reviewing Erlang/OTP code or project files (.erl, .hrl, .app.src, rebar.config, erlang.mk, sys.config, elvis.config), or when the task involves OTP behaviours (gen_server, gen_statem, supervisor, application), supervision trees, processes, messages, links and monitors, ETS or Mnesia, distributed Erlang, performance of BEAM code, EUnit or Common Test suites, Dialyzer, xref, elvis or rebar3 setup, debugging Erlang crashes, crash dumps, mailbox growth or memory leaks, or choosing which OTP-version features (maybe, sigils, json, tprof) are safe to use, or turning erl-zen rules off or on for a repo or a user (.erl-zen.config, /erl-zen:rules). Also use for slow or overloaded Erlang nodes, high latency, scheduler or memory problems. Not for Elixir-only code (.ex/.exs). Callable as /erl-zen:erl-zen (plugin install) or /erl-zen (skills-only install).
 ---
 
 # erl-zen
@@ -31,8 +31,9 @@ The repo may have `.erl-zen.config` (Erlang terms) next to `rebar.config` or hig
 {extra_rules, ["docs/erl-zen-team.md"]}.  % team rules, same format as references/*.md
 ```
 
-- Read it before applying rules. Never apply or cite a disabled ID. Read every `extra_rules` file (paths relative to the config file) as one more reference; its IDs use the team's own prefix.
-- When the user asks to turn a rule off or on ("turn off STY-05 here"), edit this file: create it at the project root if missing, keep existing entries and comments, and put the user's reason in a `%` comment. Edit it only when asked; this is the one exception to TL-09.
+- The user may also have `~/.config/erl-zen/config` (same format) for their own choices. A rule is off when either file disables it.
+- Read them before applying rules. Never apply or cite a disabled ID. Read every `extra_rules` file (paths relative to the config file) as one more reference; its IDs use the team's own prefix.
+- When the user asks to turn a rule off or on ("turn off STY-05 here"), run `../../scripts/rules.sh off STY-05` (or `on`; relative to this file's directory) from the project root, adding `--user` when it is only for them; it is what `/erl-zen:rules` runs. Then put the user's reason in a `%` comment after the ID. If the script is missing, edit the file yourself: create it at the project root, keep existing entries and comments. Edit it only when asked; this is the one exception to TL-09.
 - If an ID in `disable` is not a heading in `references/`, tell the user once and ignore it.
 
 ## 3. Core rules (always apply, unless disabled in `.erl-zen.config`)

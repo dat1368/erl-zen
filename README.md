@@ -55,6 +55,7 @@ No command is needed. Claude loads the `erl-zen` skill by itself when you write,
 
 - `/erl-zen:erl-zen-review [branch | commit range | PR number/URL]`: reviews a diff and lists findings with rule IDs. Read-only: it never edits files or posts comments. It runs only when you call it.
 - `/erl-zen:erl-zen`: runs the main skill by hand. Rarely needed.
+- `/erl-zen:rules [off|on <ID>... [--user]]`: lists the rules turned off, or turns rules off or on. See [Turn rules off or add team rules](#turn-rules-off-or-add-team-rules).
 
 Plugin commands are named `plugin:skill`. The plugin and its main skill are both called `erl-zen`, hence `/erl-zen:erl-zen`.
 
@@ -163,7 +164,9 @@ Put `.erl-zen.config` at the project root (Erlang terms, commit it so the whole 
 {extra_rules, ["docs/erl-zen-team.md"]}.  % your own rules, same format as references/*.md
 ```
 
-- **From chat:** ask Claude "turn off STY-05 for this repo". It edits `.erl-zen.config` and notes your reason in a comment. It changes this file only when you ask.
+- **Command:** `/erl-zen:rules` lists the rules turned off, `/erl-zen:rules off STY-05 OTP-15` turns rules off, `/erl-zen:rules on STY-05` turns one back on.
+- **Just for you:** add `--user` to write `~/.config/erl-zen/config` instead, which is not in the repo. A rule is off when either file turns it off.
+- **From chat:** ask Claude "turn off STY-05 for this repo". It runs the same command and notes your reason in a comment. It changes these files only when you ask.
 - **By hand:** edit the file; IDs are in the [rule index](#rule-index).
 - **What it affects:** the skill skips disabled rules, `/erl-zen:erl-zen-review` does not report them, and the lint hook drops elvis findings whose rules are all disabled. An unknown ID gives a one-time note.
 - **Team rules:** each rule is a `### TEAM-01 Title` heading with `- **Rule:**` and `- **Why:**` lines, like the files in `skills/erl-zen/references/`. Claude applies them and the review cites their IDs.
