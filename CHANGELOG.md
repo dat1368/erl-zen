@@ -2,6 +2,12 @@
 
 All notable changes to erl-zen are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- `.erl-zen.config` at the project root: `{disable, [...]}` turns rules off for the skill, the review and the lint hook, and `{extra_rules, [...]}` adds team rules. Claude edits it when asked "turn off STY-05 for this repo".
+
 ## [0.1.1] - 2026-12-20
 
 Mostly install docs and discoverability, plus three OTP 29 rules from the new daily rule scan and a build hook fix for non-UTF-8 locales.

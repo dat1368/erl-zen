@@ -66,21 +66,39 @@ bin="${ERL_ZEN_ELVIS:-elvis}"
 tmp="$cache/.tmp.$$"
 trap 'rm -f "$tmp".*' EXIT
 
-# find_config: first elvis.config from the project root up to the git
-# toplevel (or the filesystem root), else the plugin default.
-find_config() {
+# find_up <name>: first <name> from the project root up to the git toplevel
+# (or the filesystem root); returns 1 if none.
+find_up() {
   local d="$root"
   while :; do
-    if [ -f "$d/elvis.config" ]; then
-      printf '%s' "$d/elvis.config"
+    if [ -f "$d/$1" ]; then
+      printf '%s' "$d/$1"
       return 0
     fi
     { [ -e "$d/.git" ] || [ "$d" = "/" ] || [ -z "$d" ]; } && break
     d="${d%/*}"
     [ -n "$d" ] || d="/"
   done
-  printf '%s' "$plugin_root/config/elvis.config"
+  return 1
 }
+
+# find_config: the repo's elvis.config, else the plugin default.
+find_config() {
+  find_up elvis.config || printf '%s' "$plugin_root/config/elvis.config"
+}
+
+# Rules turned off in the repo's .erl-zen.config: elvis findings whose every
+# erl-zen rule is disabled are dropped; unknown IDs are noted once.
+off_rules=""
+unknown_ids=""
+if rule_cfg="$(find_up .erl-zen.config)"; then
+  rule_config_ids "$rule_cfg" > "$tmp.ids"
+  if [ -s "$tmp.ids" ]; then
+    disabled_elvis_rules "$plugin_root/skills/erl-zen/references" "$tmp.ids" > "$tmp.off"
+    grep -q '^R' "$tmp.off" && off_rules=1
+    unknown_ids="$(awk -F'\t' '$1 == "U" { print $2 }' "$tmp.off" | sort | tr '\n' ' ')"
+  fi
+fi
 
 # lint_file <outfile>: writes RULE<TAB>FUNCTION<TAB>LINE<TAB>MESSAGE lines.
 # Returns 0 ok, 124 timeout, 3 elvis failed, 4 elvis missing.
@@ -120,6 +138,10 @@ lint_file() {
       }
       print rule "\t" f "\t" n "\t" msg
     }' "$file" "$tmp.parsed" | sort -t "$TAB" -k3,3n > "$tmp.lint"
+  if [ -n "$off_rules" ]; then
+    awk -F'\t' 'FILENAME == ARGV[1] { if ($1 == "R") off[$2] = 1; next } !($1 in off)' "$tmp.off" "$tmp.lint" > "$tmp.kept"
+    mv "$tmp.kept" "$tmp.lint"
+  fi
   mv "$tmp.lint" "$out"
   return 0
 }
@@ -157,6 +179,7 @@ esac
 [ "${ERL_ZEN_DISABLE_ELVIS:-}" = 1 ] && exit 0
 [ -f "$file" ] || exit 0
 
+[ -n "$unknown_ids" ] && notify_once notified-unknown-ids "erl-zen: .erl-zen.config disables rule IDs that do not exist: ${unknown_ids% }. Check the IDs in the rule index."
 lint_file "$tmp.after"
 rc=$?
 case "$rc" in

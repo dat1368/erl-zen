@@ -397,4 +397,68 @@ test_rename_plus_new_reports_one() {
   assert_contains "$_err" "found 1 new issue(s)" "exactly one"
 }
 
+# rule_cfg <text>: writes the project's .erl-zen.config
+rule_cfg() { printf '%s\n' "$1" > "$T/proj/.erl-zen.config"; }
+
+test_rule_config_drops_disabled_rule() {
+  setup
+  rule_cfg '{disable, ["STY-01"]}.'
+  hook pre s1 "$F"
+  add_after "$F" "start() ->" "    %% VIOLATION no_deep_nesting"
+  hook post s1 "$F"
+  assert_eq 0 "$_rc" "exit"
+  assert_eq "" "$_err" "STY-01 finding dropped"
+}
+
+test_rule_config_keeps_other_rules() {
+  setup
+  rule_cfg '{disable, ["STY-01"]}.'
+  hook pre s1 "$F"
+  add_after "$F" "start() ->" "    %% VIOLATION no_debug_call"
+  hook post s1 "$F"
+  assert_eq 2 "$_rc" "exit"
+  assert_contains "$_err" "no_debug_call" "STY-28 still reported"
+}
+
+test_rule_config_shared_elvis_rule() {
+  setup
+  # no_common_caveats_call backs both OTP-09 and EFF-19.
+  rule_cfg '{disable, ["OTP-09"]}.'
+  hook pre s1 "$F"
+  add_after "$F" "start() ->" "    %% VIOLATION no_common_caveats_call"
+  hook post s1 "$F"
+  assert_eq 2 "$_rc" "one of two IDs off: still reported"
+  setup
+  rule_cfg '{disable, ["OTP-09", "EFF-19"]}.'
+  hook pre s1 "$F"
+  add_after "$F" "start() ->" "    %% VIOLATION no_common_caveats_call"
+  hook post s1 "$F"
+  assert_eq 0 "$_rc" "both IDs off: dropped"
+}
+
+test_rule_config_comments_ignored() {
+  setup
+  rule_cfg '%% {disable, ["STY-01"]}.'
+  hook pre s1 "$F"
+  add_after "$F" "start() ->" "    %% VIOLATION no_deep_nesting"
+  hook post s1 "$F"
+  assert_eq 2 "$_rc" "commented-out disable has no effect"
+}
+
+test_rule_config_multiline_and_unknown_id() {
+  setup
+  rule_cfg '{disable, [
+    "STY-01",  % too strict for this repo
+    "XYZ-99"
+]}.'
+  hook pre s1 "$F"
+  add_after "$F" "start() ->" "    %% VIOLATION no_deep_nesting"
+  hook post s1 "$F"
+  assert_eq 0 "$_rc" "exit"
+  assert_contains "$_out" "XYZ-99" "unknown ID noted"
+  hook pre s1 "$F"
+  hook post s1 "$F"
+  assert_not_contains "$_out" "XYZ-99" "noted once"
+}
+
 run_tests

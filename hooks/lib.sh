@@ -200,3 +200,33 @@ system_message() {
   done
   printf '{"systemMessage": "%s"}\n' "$out"
 }
+
+# rule_config_ids <config>: rule IDs listed under {disable, [...]} in an
+# .erl-zen.config file, one per line. % comments are ignored.
+rule_config_ids() {
+  sed 's/%.*//' "$1" 2>/dev/null | tr '\n' ' ' \
+    | grep -oE '\{[[:space:]]*disable[[:space:]]*,[[:space:]]*\[[^]]*\]' \
+    | grep -oE '[A-Z]+-[0-9]+' | sort -u
+}
+
+# disabled_elvis_rules <refs dir> <ids file>: prints "R<TAB>rule" for each
+# elvis rule whose every erl-zen rule ID is in <ids file>, and "U<TAB>id" for
+# each ID in <ids file> that no reference defines.
+disabled_elvis_rules() {
+  local refs="$1" ids="$2"
+  [ -d "$refs" ] || return 0
+  awk '
+    FILENAME == ARGV[1] { if ($0 != "") dis[$0] = 1; next }
+    /^### [A-Z]+-[0-9]+ / { id = $2; known[id] = 1; next }
+    /^- \*\*Elvis:\*\*/ {
+      s = $0
+      while (match(s, /`[a-z_]+`/)) {
+        r = substr(s, RSTART + 1, RLENGTH - 2); s = substr(s, RSTART + RLENGTH)
+        tot[r]++; if (id in dis) off[r]++
+      }
+    }
+    END {
+      for (r in tot) if (off[r] == tot[r]) print "R\t" r
+      for (i in dis) if (!(i in known)) print "U\t" i
+    }' "$ids" "$refs"/*.md
+}
