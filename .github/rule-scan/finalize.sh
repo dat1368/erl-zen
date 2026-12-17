@@ -17,6 +17,9 @@
 #                   (default: unit, integration and reference checks)
 
 cd "$(dirname "$0")/../.." || exit 1
+# Byte order for sort/comm/join; the checks get the caller's locale back
+# (rebar3 needs UTF-8 to print file:line findings the build hook can read).
+caller_lc_all="${LC_ALL-}" caller_lc_set="${LC_ALL+x}"
 export LC_ALL=C
 REFS=skills/erl-zen/references
 LOG=docs/rule-scan-log.md
@@ -105,7 +108,8 @@ if [ -n "$changed" ]; then
         perl -pi -e "s/\\b$((old_total - old_lint)) of the $old_total\\b/$((new_total - lint)) of the $new_total/g; s/\\b$old_total\\b/$new_total/g if /rules|sources|<b>/" "$f"
       done
     fi
-    if ! sh -c "$tests" > "$tmp/tests.log" 2>&1; then
+    if ! (if [ -n "$caller_lc_set" ]; then export LC_ALL="$caller_lc_all"; else unset LC_ALL; fi
+           sh -c "$tests") > "$tmp/tests.log" 2>&1; then
       tail -40 "$tmp/tests.log" >&2
       note "Checks failed after review, so the edits to $(echo $changed) were dropped."
       drop_rule_changes

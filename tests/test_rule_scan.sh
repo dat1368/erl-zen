@@ -79,6 +79,17 @@ test_failed_checks_drop_edits() {
   assert_contains "$(cat "$repo/docs/rule-scan-log.md")" "Checks failed after review" "note"
 }
 
+test_checks_run_with_caller_locale() {
+  # rebar3 prints its error boxes in UTF-8; under LC_ALL=C the build hook
+  # finds no file:line and the integration test fails.
+  new_copy
+  new_rule
+  approve CON-99
+  local out
+  out="$(SCAN_OUTCOME=success REVIEW_OUTCOME=success LC_ALL=C.UTF-8 TESTS='[ "$LC_ALL" = C.UTF-8 ]' finalize 2>/dev/null)"
+  assert_eq "1 added, 0 removed, 0 updated" "$out" "checks saw LC_ALL=C.UTF-8"
+}
+
 test_failed_scan_drops_edits_and_logs() {
   new_copy
   new_rule
