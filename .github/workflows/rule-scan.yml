@@ -143,5 +143,11 @@ jobs:
       - name: Fail when the scan did not run
         if: steps.scan.outcome != 'success'
         run: |
-          echo "::error::The scan step failed; the log says so. Check the ANTHROPIC_API_KEY or CLAUDE_CODE_OAUTH_TOKEN secret."
+          # The action hides Claude's output; print its last words so the cause shows here.
+          f="$RUNNER_TEMP/claude-execution-output.json"
+          if [ -f "$f" ]; then
+            jq -r '.. | objects | select(.type == "assistant") | .message.content[]? | select(.type == "text") | .text' "$f" | tail -20
+            jq -r '.. | objects | select(.type == "result") | .result // empty' "$f"
+          fi
+          echo "::error::The scan step failed (see the lines above). Check the ANTHROPIC_API_KEY or CLAUDE_CODE_OAUTH_TOKEN secret."
           exit 1
