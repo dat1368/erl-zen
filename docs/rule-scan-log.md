@@ -8,3 +8,9 @@ The [rule scan](../.github/workflows/rule-scan.yml) runs every day. It checks th
 - Updated: none
 - Note: The scan step did not finish (failure).
 
+## 2026-12-17
+- Added: none
+- Removed: none
+- Updated: none
+- Note: The scan step did not finish (failure).
+
