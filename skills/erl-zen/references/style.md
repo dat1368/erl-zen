@@ -326,8 +326,8 @@ area(W, H) -> W * H.
 
 ### STY-12 Do not use `catch Expr`
 - **Rule:** Handle errors with `try ... catch`, naming the class and pattern you expect. Do not write `catch Expr`.
-- **Why:** `catch` returns raised errors and exit reasons as ordinary values, so a failure can look like a result. The `try` form keeps the class, reason and stacktrace apart.
-- **Source:** [Erlang Reference Manual: Expressions](https://www.erlang.org/doc/system/expressions.html) (Catch and Throw)
+- **Why:** `catch` returns raised errors and exit reasons as ordinary values, so a failure can look like a result. The `try` form keeps the class, reason and stacktrace apart. From OTP 29 the compiler warns on every `catch Expr` (turn off with `nowarn_deprecated_catch`), so with `warnings_as_errors` it breaks the build.
+- **Source:** [compile](https://www.erlang.org/doc/apps/compiler/compile.html) (nowarn_deprecated_catch); [OTP 29.0 release notes](https://github.com/erlang/otp/releases/tag/OTP-29.0) (Highlights)
 - **Min OTP:** 25
 - **Elvis:** `no_catch_expressions`
 

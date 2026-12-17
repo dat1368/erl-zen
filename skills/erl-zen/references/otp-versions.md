@@ -193,3 +193,16 @@ Example:
 pairs(Ps, Qs) -> [{P, Q} || P <:- Ps && Q <:- Qs].
 ok_values(Rs) -> [V || {ok, V} <:- Rs].    % crashes on {error, _}
 ```
+
+### VER-15 `is_integer/3` range guard needs OTP 29
+- **Rule:** Write `is_integer(X, Low, High)` for an integer range check in a guard only when the floor is OTP 29 or later. Below that, write `is_integer(X), X >= Low, X =< High`.
+- **Why:** The guard BIF was added in OTP 29.0; older compilers treat it as a call to an undefined local function and reject it in guards. It returns `false` for a non-integer `X`, but raises `badarg` if a bound is not an integer.
+- **Source:** [erlang:is_integer/3](https://www.erlang.org/doc/apps/erts/erlang.html#is_integer/3) (is_integer/3)
+- **Min OTP:** 29
+
+Example:
+```erlang
+%% nocompile
+port_29(P) when is_integer(P, 1, 65535) -> {ok, P}.
+port_25(P) when is_integer(P), P >= 1, P =< 65535 -> {ok, P}.
+```
