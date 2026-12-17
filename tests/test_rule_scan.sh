@@ -46,13 +46,17 @@ test_approved_update_kept_and_pages_regenerated() {
 
 test_added_rule_updates_counts() {
   new_copy
+  local total lint
+  total="$(cat "$repo"/skills/erl-zen/references/*.md | grep -cE '^### [A-Z]{2,3}-[0-9]{2} ')"
+  lint="$(cat "$repo"/skills/erl-zen/references/*.md | grep -c '^- \*\*Elvis:\*\* .*`')"
   new_rule
   approve CON-99
   SCAN_OUTCOME=success REVIEW_OUTCOME=success finalize >/dev/null
+  total=$((total + 1))
   assert_contains "$(cat "$repo/README.md")" "| CON-99 | Test rule |" "rule index"
-  assert_contains "$(cat "$repo/README.md")" "124 of the 138 rules" "lint count"
-  assert_contains "$(cat "$repo/docs/index.html")" "Browse all 138 rules" "landing count"
-  assert_contains "$(cat "$repo/.claude-plugin/plugin.json")" "138 rules" "plugin count"
+  assert_contains "$(cat "$repo/README.md")" "$((total - lint)) of the $total rules" "lint count"
+  assert_contains "$(cat "$repo/docs/index.html")" "Browse all $total rules" "landing count"
+  assert_contains "$(cat "$repo/.claude-plugin/plugin.json")" "$total rules" "plugin count"
 }
 
 test_unapproved_edit_dropped() {
