@@ -4,3 +4,4 @@ erl_crash.dump
 tests/tmp/
 .superpowers/
 .DS_Store
+.rule-scan/
