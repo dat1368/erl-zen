@@ -6,6 +6,12 @@ The [rule scan](../.github/workflows/rule-scan.yml) runs every day. It checks th
 - Added: none
 - Removed: none
 - Updated: none
+- Note: Checks failed after review, so the edits to STY-12 VER-15 were dropped.
+
+## 2026-12-17
+- Added: none
+- Removed: none
+- Updated: none
 - Note: The scan step did not finish (failure).
 
 ## 2026-12-17
