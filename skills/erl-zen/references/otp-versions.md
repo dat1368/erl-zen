@@ -206,3 +206,16 @@ Example:
 port_29(P) when is_integer(P, 1, 65535) -> {ok, P}.
 port_25(P) when is_integer(P), P >= 1, P =< 65535 -> {ok, P}.
 ```
+
+### VER-16 Multi-valued comprehensions need OTP 29
+- **Rule:** Emit several elements per iteration with `[A, B || X <- L]` only when the floor is OTP 29 or later. Below that, return a list per element and flatten one level with `lists:append/1`, or use `lists:flatmap/2`.
+- **Why:** Multi-valued comprehensions (EEP 78) were added in OTP 29.0, and older compilers fail to parse a comma before `||`. `lists:flatmap/2` gives the same result on every supported release.
+- **Source:** [Erlang/OTP 29.0](https://www.erlang.org/news/188) (New language features); [List Comprehensions](https://www.erlang.org/doc/system/list_comprehensions.html) (Simple Examples)
+- **Min OTP:** 29
+
+Example:
+```erlang
+%% nocompile
+signs_29(L) -> [-I, I || I <- L].
+signs_25(L) -> lists:flatmap(fun(I) -> [-I, I] end, L).
+```
