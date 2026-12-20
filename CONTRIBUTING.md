@@ -60,4 +60,8 @@ Some unit tests need `erl` and `erlc` on `PATH`. CI runs everything on OTP 27 an
 - Prefix the title with the area, as in the history: `[skill]`, `[hooks]`, `[tests]`, `[docs]` or `[repo]`.
 - Say what changes for someone using the plugin.
 
+## Releases
+
+A pull request that changes what users get (a new or changed rule, a hook fix, a new skill feature) bumps `version` in `.claude-plugin/plugin.json` and in `docs/index.html`, and adds a `## [x.y.z]` section to `CHANGELOG.md`. Use a patch bump for fixes and rule wording, a minor bump for new rules or features. When it merges, the [release workflow](.github/workflows/release.yml) tags `vx.y.z` and publishes a GitHub release with that CHANGELOG section. A merge that keeps the version releases nothing, and so do the daily rule-scan commits.
+
 By contributing, you agree that your work is licensed under the Apache License 2.0.

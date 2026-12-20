@@ -1,0 +1,52 @@
+name: Release
+
+# Tags and publishes a GitHub release when the version in
+# .claude-plugin/plugin.json has no v<version> tag yet. Bump the version (and
+# add its CHANGELOG section) in the PR that makes a change worth releasing;
+# merging it releases. Pushes with an already-tagged version do nothing.
+# The daily rule-scan commits never start this workflow: pushes made with
+# GITHUB_TOKEN do not trigger workflows, and they do not change the version.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.repository == 'dat1368/erl-zen'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Release when the version is new
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          v="$(jq -r .version .claude-plugin/plugin.json)"
+          tag="v$v"
+          if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+            echo "$tag already exists; nothing to release."
+            exit 0
+          fi
+          latest="$(git tag -l 'v[0-9]*' | sort -V | tail -n 1)"
+          if [ -n "$latest" ] && [ "$(printf '%s\n%s\n' "$latest" "$tag" | sort -V | tail -n 1)" != "$tag" ]; then
+            echo "::error::Version $v in plugin.json is lower than the latest tag $latest."
+            exit 1
+          fi
+          if ! bash .github/release/notes.sh "$v" > "$RUNNER_TEMP/notes.md"; then
+            echo "::error::CHANGELOG.md has no section for $v."
+            exit 1
+          fi
+          if [ -n "$latest" ]; then
+            printf '\n\n**Full changes:** https://github.com/%s/compare/%s...%s\n' "$GITHUB_REPOSITORY" "$latest" "$tag" >> "$RUNNER_TEMP/notes.md"
+          fi
+          gh release create "$tag" --target "$GITHUB_SHA" --title "$tag" --notes-file "$RUNNER_TEMP/notes.md"
