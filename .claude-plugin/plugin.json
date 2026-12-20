@@ -1,7 +1,7 @@
 {
   "name": "erl-zen",
   "version": "0.1.1",
-  "description": "Claude Code skills and hooks for writing and reviewing Erlang/OTP code: 139 rules, elvis lint on edit, rebar3/erlang.mk build check",
+  "description": "Claude Code skills and hooks for writing and reviewing Erlang/OTP code: 140 rules, elvis lint on edit, rebar3/erlang.mk build check",
   "author": { "name": "erl-zen contributors", "url": "https://github.com/dat1368/erl-zen" },
   "license": "Apache-2.0",
   "keywords": ["erlang", "otp", "beam", "gen_server", "rebar3", "erlang.mk", "elvis", "linter", "code-review", "skills", "hooks"],

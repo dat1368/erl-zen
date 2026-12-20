@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="google-site-verification" content="9W6Fx34yH1RP-Mc4e5uHfH2j9E_9e-ECS237s2OpV5M" />
 <title>erl-zen: Erlang/OTP plugin for Claude Code (skills + elvis and build hooks)</title>
-<meta name="description" content="erl-zen is an open-source Claude Code plugin for Erlang/OTP: 139 rules for writing and reviewing gen_server, supervisor, ETS and OTP code, plus hooks that lint each edit with elvis and check the rebar3 or erlang.mk build.">
+<meta name="description" content="erl-zen is an open-source Claude Code plugin for Erlang/OTP: 140 rules for writing and reviewing gen_server, supervisor, ETS and OTP code, plus hooks that lint each edit with elvis and check the rebar3 or erlang.mk build.">
 <link rel="canonical" href="https://dat1368.github.io/erl-zen/">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <meta property="og:type" content="website">
@@ -72,7 +72,7 @@
   <div class="wrap hero-in">
     <p class="pill rise" style="--d:0"><span class="seal-dot" aria-hidden="true"></span>Claude Code plugin &middot; v0.1.1</p>
     <h1 class="rise" style="--d:1">Write Erlang<br><em>the OTP way.</em></h1>
-    <p class="lead rise" style="--d:2">erl-zen gives Claude Code 139 short Erlang/OTP rules, lints every edit with elvis and checks that your rebar3 or erlang.mk project still builds before Claude hands the turn back.</p>
+    <p class="lead rise" style="--d:2">erl-zen gives Claude Code 140 short Erlang/OTP rules, lints every edit with elvis and checks that your rebar3 or erlang.mk project still builds before Claude hands the turn back.</p>
     <div class="install rise" style="--d:3">
       <div class="install-bar"><span>Install in Claude Code</span><button class="copy" type="button" data-copy="/plugin marketplace add dat1368/erl-zen&#10;/plugin install erl-zen@erl-zen"><span class="copy-label">Copy</span></button></div>
       <pre><code><span class="p">&rsaquo;</span> /plugin marketplace add <b>dat1368/erl-zen</b>
@@ -80,7 +80,7 @@
     </div>
     <div class="actions rise" style="--d:4">
       <a class="btn btn-solid" href="https://github.com/dat1368/erl-zen#readme">Read the docs <span aria-hidden="true">&rarr;</span></a>
-      <a class="btn btn-ghost" href="rules.html">Browse all 139 rules</a>
+      <a class="btn btn-ghost" href="rules.html">Browse all 140 rules</a>
     </div>
     <ul class="meta rise" style="--d:5" aria-label="Compatibility">
       <li><i class="ok" aria-hidden="true"></i>CI on OTP 27 &amp; 28</li>
@@ -103,7 +103,7 @@
 
 <section class="numbers">
   <div class="wrap nums">
-    <div class="reveal"><b>139</b><span>rules with IDs, thresholds and sources</span></div>
+    <div class="reveal"><b>140</b><span>rules with IDs, thresholds and sources</span></div>
     <div class="reveal"><b>9</b><span>areas, from style to distribution</span></div>
     <div class="reveal"><b>2</b><span>hooks: lint on edit, build at end of turn</span></div>
     <div class="reveal"><b>0</b><span>config files to add</span></div>
@@ -125,13 +125,13 @@
       </li>
       <li class="reveal">
         <span class="n">02</span>
-        <div><h3>It covers what a linter can't see</h3><p>125 of the 139 rules have no elvis check: unsupervised processes, slow work inside <code>handle_call</code>, a <code>handle_info</code> with no catch-all clause.</p></div>
+        <div><h3>It covers what a linter can't see</h3><p>126 of the 140 rules have no elvis check: unsupervised processes, slow work inside <code>handle_call</code>, a <code>handle_info</code> with no catch-all clause.</p></div>
         <span class="proof"><span class="stamp">OTP-02</span><span class="stamp">OTP-10</span><span class="stamp">OTP-11</span></span>
       </li>
       <li class="reveal">
         <span class="n">03</span>
         <div><h3>Every rule cites the Erlang docs</h3><p>Each rule has an ID, a threshold and a link to its source, such as the Efficiency Guide or the <code>gen_server</code> docs, so a finding points to the docs.</p></div>
-        <span class="proof"><a class="stamp" href="rules.html">139 sources</a></span>
+        <span class="proof"><a class="stamp" href="rules.html">140 sources</a></span>
       </li>
       <li class="reveal">
         <span class="n">04</span>
@@ -158,7 +158,7 @@
       <article class="tile tile-rules reveal">
         <p class="tag">skill &middot; erl-zen</p>
         <h3>A playbook Claude actually follows</h3>
-        <p>139 short rules with IDs, thresholds and sources. Claude reads your target OTP first and only uses what it has.</p>
+        <p>140 short rules with IDs, thresholds and sources. Claude reads your target OTP first and only uses what it has.</p>
         <ul class="rule-list">
           <li><span class="stamp">OTP-02</span><span>Supervise every long-lived process</span></li>
           <li><span class="stamp">OTP-09</span><span>Give every <code>call</code> an explicit timeout</span></li>
@@ -245,7 +245,7 @@ src/session_srv.erl:77  <span class="stamp">STY-01</span>
   <div class="wrap">
     <header class="head reveal">
       <p class="eyebrow">Rule index</p>
-      <h2>139 rules across <em>nine areas</em> of Erlang/OTP.</h2>
+      <h2>140 rules across <em>nine areas</em> of Erlang/OTP.</h2>
       <p class="sub">Every rule has an ID you can cite in a review. Search them all, with the oldest OTP release each applies to and the elvis check that reports it.</p>
     </header>
     <ol class="toc reveal">

@@ -219,3 +219,16 @@ Example:
 signs_29(L) -> [-I, I || I <- L].
 signs_25(L) -> lists:flatmap(fun(I) -> [-I, I] end, L).
 ```
+
+### VER-17 `erlang:exit_signal/2,3` needs OTP 29
+- **Rule:** To send an exit signal to another process (for example `kill` in a test or a timeout path), write `exit_signal(Pid, Reason)` only when the floor is OTP 29 or later. Below that, keep `exit(Pid, Reason)`. Do not rewrite existing `exit/2` calls outside the task. `exit/1`, which raises an exception in the calling process, is unchanged.
+- **Why:** `exit_signal/2,3` were added in OTP 29.0, and older compilers reject the unqualified call as an undefined function. The OTP 29 docs list `exit/2,3` as deprecated old forms that keep a quirk (a process sending `normal` to itself exits), and the release notes plan a compiler deprecation warning for them in OTP 30.
+- **Source:** [erlang:exit_signal/2](https://www.erlang.org/doc/apps/erts/erlang.html#exit_signal/2) (exit_signal/2, Deprecated functions); [OTP 29.0 README](https://erlang.org/download/otp_src_29.0.readme) (OTP-20069)
+- **Min OTP:** 29
+
+Example:
+```erlang
+%% nocompile
+stop_29(Pid) -> exit_signal(Pid, kill).
+stop_25(Pid) -> exit(Pid, kill).
+```
