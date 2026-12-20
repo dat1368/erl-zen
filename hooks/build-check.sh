@@ -92,6 +92,15 @@ strip_ansi() {
   rm -f "$1.s"
 }
 
+# unescape_box <file>: rewrites the file with rebar3's box characters back in
+# place. On OTP 27+ (not 25) under a non-UTF-8 locale (LC_ALL=C, no LANG: Docker, cron,
+# SSH) rebar3 prints them as \x{250C}, \x{2500}, \x{2502} and \x{2570}.
+unescape_box() {
+  sed -e 's/\\x{250[Cc]}/┌/g' -e 's/\\x{2500}/─/g' -e 's/\\x{2502}/│/g' -e 's/\\x{2570}/╰/g' \
+    "$1" > "$1.u" && cat "$1.u" > "$1"
+  rm -f "$1.u"
+}
+
 # compile_filter <mode> <rels-file> <out-file>: out-file is ANSI-free. Reads
 # classic `file:N: message` lines and rebar3 rich boxes (`  ┌─ file:`, a
 # `N │` gutter line, a `╰── message` marker; several markers per box) and
@@ -194,6 +203,7 @@ check_root() {
     rc=$?
     [ "$rc" = 125 ] && return 6
     strip_ansi "$tmp.out"
+    unescape_box "$tmp.out"
     [ "$rc" = 124 ] && return 2
     if [ "$rc" = 127 ]; then
       printf '%s crashed in %s:\n' "$1" "$root" > "$tmp.crash"

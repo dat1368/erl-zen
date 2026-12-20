@@ -1,0 +1,19 @@
+[0;32m===> Verifying dependencies...
+[0m[0;32m===> Analyzing applications...
+[0m[0;32m===> Compiling demo
+[0m   \x{250C}\x{2500} src/demo.erl:
+   \x{2502}
+ 9 \x{2502}  [1;31mbad[0m(X) ->[0m
+   \x{2502}  [1;31m\x{2570}\x{2500}\x{2500}[0m[0m Warning: function bad/1 is unused
+
+    \x{250C}\x{2500} src/demo.erl:
+    \x{2502}
+ 10 \x{2502}      [1;31mY[0m = X + 1,[0m
+    \x{2502}      [1;31m\x{2570}\x{2500}\x{2500}[0m[0m Warning: variable 'Y' is unused
+
+    \x{250C}\x{2500} src/demo.erl:
+    \x{2502}
+ 10 \x{2502}      Y = X [1;31m+ [0m1,[0m
+    \x{2502}            [1;31m\x{2570}\x{2500}\x{2500}[0m[0m Warning: the result of evaluating operator '+'/2 is ignored (suppress the warning by assigning the expression to the _ variable)
+
+

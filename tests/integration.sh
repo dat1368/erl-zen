@@ -79,6 +79,21 @@ EOF
   assert_eq 0 "$_rc" "build-check exits 0 after fix"
 }
 
+# Non-UTF-8 locale (Docker, cron, SSH with no LANG): on OTP 27+ rebar3 prints
+# its error box as \x{2502} escapes; the build check must still block.
+test_build_check_c_locale() {
+  local app="$_base/c locale" rc err
+  cp -R tests/fixtures/rebar3_app "$app"
+  printf '\nbroken( -> ok.\n' >> "$app/src/demo.erl"
+  mkdir -p "$ERL_ZEN_CACHE/itc"
+  printf '%s\n' "$app/src/demo.erl" > "$ERL_ZEN_CACHE/itc/edited"
+  err="$(printf '{"session_id":"itc","cwd":"%s","stop_hook_active":false}' "$app" \
+    | env -u LANG -u LC_CTYPE -u LC_MESSAGES LC_ALL=C "$ROOT/hooks/build-check.sh" 2>&1 >/dev/null)"
+  rc=$?
+  assert_eq 2 "$rc" "build-check exits 2 under LC_ALL=C"
+  assert_contains "$err" "src/demo.erl:" "names demo.erl:<line>"
+}
+
 test_elvis_parsable_output_works() {
   local d="$_base/parsable" out rc
   mkdir -p "$d"
