@@ -93,11 +93,13 @@ strip_ansi() {
 }
 
 # unescape_box <file>: rewrites the file with rebar3's box characters back in
-# place. On OTP 27+ (not 25) under a non-UTF-8 locale (LC_ALL=C, no LANG: Docker, cron,
-# SSH) rebar3 prints them as \x{250C}, \x{2500}, \x{2502} and \x{2570}.
+# place. On OTP 27+ (not 25) under a non-UTF-8 locale (LC_ALL=C or no LANG:
+# Docker, cron, SSH) rebar3 prints them as \x{250C}, \x{2500}, \x{2502} and
+# \x{2570}. If sed fails (BSD sed on bytes invalid in the locale), the file is
+# left as it was.
 unescape_box() {
   sed -e 's/\\x{250[Cc]}/┌/g' -e 's/\\x{2500}/─/g' -e 's/\\x{2502}/│/g' -e 's/\\x{2570}/╰/g' \
-    "$1" > "$1.u" && cat "$1.u" > "$1"
+    "$1" > "$1.u" 2>/dev/null && cat "$1.u" > "$1"
   rm -f "$1.u"
 }
 
