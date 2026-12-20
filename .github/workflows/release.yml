@@ -1,0 +1,43 @@
+name: Release
+
+# Tags and publishes a GitHub release when the version in
+# .claude-plugin/plugin.json has no v<version> tag yet, once CI has passed on
+# that commit of main. Bump the version (and add its CHANGELOG section) in the
+# PR that makes a change worth releasing; merging it releases. A main commit
+# whose version is already tagged releases nothing, so re-runs are safe.
+# The daily rule-scan commits never start this: they are pushed with
+# GITHUB_TOKEN, which starts no CI run, and they do not change the version.
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: >-
+      github.repository == 'dat1368/erl-zen' && (
+        (github.event_name == 'workflow_run'
+          && github.event.workflow_run.event == 'push'
+          && github.event.workflow_run.conclusion == 'success')
+        || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          fetch-depth: 0
+      - name: Release when the version is new
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: bash .github/release/release.sh "$SHA"

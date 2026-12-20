@@ -177,6 +177,37 @@ test_rich_error_parsed_c_locale() {
   assert_contains "$_err" "src/demo.erl:10: syntax error before: ','" "file:line: message"
 }
 
+# OTP 27+ under a non-UTF-8 locale: rebar3 prints the box as \x{2502} etc.
+# (captured from OTP 27.3 + rebar3 3.24 with LC_ALL=C).
+test_rich_error_escaped_box_c_locale() {
+  setup
+  edit "$T/proj/src/demo.erl"
+  export STUB_COMPILE_EXIT=1
+  export STUB_COMPILE_OUT="$ROOT/tests/fixtures/rebar3_rich_error_c_locale.txt"
+  LC_ALL=C hook
+  assert_eq 2 "$_rc" "exit"
+  assert_contains "$_err" "src/demo.erl:10: syntax error before: ','" "file:line: message"
+  assert_not_contains "$_err" "\\x{" "no escapes"
+}
+
+test_rich_warning_escaped_box_c_locale() {
+  setup
+  edit "$T/proj/src/demo.erl"
+  export STUB_COMPILE_OUT="$ROOT/tests/fixtures/rebar3_rich_warning_c_locale.txt"
+  LC_ALL=C hook
+  assert_eq 2 "$_rc" "exit"
+  assert_contains "$_err" "src/demo.erl:9: Warning: function bad/1 is unused" "first box"
+  assert_contains "$_err" "src/demo.erl:10: Warning: variable 'Y' is unused" "second box"
+}
+
+test_rich_warning_escaped_box_other_file_not_blocking() {
+  setup
+  edit "$T/proj/src/a.erl"
+  export STUB_COMPILE_OUT="$ROOT/tests/fixtures/rebar3_rich_warning_c_locale.txt"
+  LC_ALL=C hook
+  assert_eq 0 "$_rc" "exit"
+}
+
 test_rich_warning_in_edited_file_blocks() {
   setup
   edit "$T/proj/src/demo.erl"
