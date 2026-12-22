@@ -757,3 +757,28 @@ handle(#{id := Id} = Req) ->
 
 process(_Req) -> {ok, done}.
 ```
+
+### STY-30 Use `andalso` and `orelse`, not `and` and `or`
+- **Rule:** Combine boolean expressions with `andalso` and `orelse`, and in guards prefer `,` and `;`. Do not write `and` or `or` in new code, and do not rewrite existing uses outside the task.
+- **Why:** `and` and `or` always evaluate both sides, so the right side runs, and can crash, even when the left side already decides the result. They also bind tighter than comparisons, so `A > 0 and B > 0` is a syntax error unless each side is in parentheses. OTP 29 calls them legacy, rewrote its own code to drop them, and added the opt-in `warn_obsolete_bool_op` compiler warning for them.
+- **Source:** [compile](https://www.erlang.org/doc/apps/compiler/compile.html) (warn_obsolete_bool_op); [OTP 29.0 README](https://erlang.org/download/otp_src_29.0.readme) (OTP-19918, OTP-19744)
+- **Min OTP:** 25
+- **Elvis:** not lintable
+
+BAD:
+```erlang
+%% Evaluates is_valid(Item) even when Enabled is false.
+should_send(Enabled, Item) -> Enabled and is_valid(Item).
+
+is_valid(Item) -> is_map(Item).
+```
+
+GOOD:
+```erlang
+should_send(Enabled, Item) -> Enabled andalso is_valid(Item).
+
+is_valid(Item) -> is_map(Item).
+
+in_range(X) when is_integer(X), X >= 0, X =< 9 -> true;
+in_range(_) -> false.
+```

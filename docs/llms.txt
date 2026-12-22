@@ -2,7 +2,7 @@
 
 > Claude Code plugin with skills and hooks for writing and reviewing Erlang/OTP code. Apache-2.0.
 
-erl-zen gives Claude Code 140 short Erlang/OTP rules with IDs (STY, EFF, OTP, CON, DST, TST, TL, DBG, VER), a read-only review skill, an elvis lint hook on each edit, and a build check (rebar3 or erlang.mk) at the end of a turn. Rules cover OTP 25+; hooks need OTP 27+. Erlang only, not Elixir.
+erl-zen gives Claude Code 141 short Erlang/OTP rules with IDs (STY, EFF, OTP, CON, DST, TST, TL, DBG, VER), a read-only review skill, an elvis lint hook on each edit, and a build check (rebar3 or erlang.mk) at the end of a turn. Rules cover OTP 25+; hooks need OTP 27+. Erlang only, not Elixir.
 
 Install in Claude Code: `/plugin marketplace add dat1368/erl-zen` then `/plugin install erl-zen@erl-zen`.
 
