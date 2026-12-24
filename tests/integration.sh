@@ -117,7 +117,7 @@ EOF2
   out="$(cd "$d" && elvis rock --output-format parsable --config "$ROOT/config/elvis.config" demo.erl 2>&1)"
   rc=$?
   if printf '%s' "$out" | grep -q badarg; then
-    _assert_fail "elvis release 6.0.0 has the --output-format parsable bug, use master >= 4aa2540"
+    _assert_fail "elvis release 6.0.0 has the --output-format parsable bug, use 6.0.1 or newer"
     return 1
   fi
   assert_eq 1 "$rc" "elvis exits 1 on a violation"

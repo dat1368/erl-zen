@@ -158,7 +158,7 @@ test_elvis_crash_not_blocking() {
   assert_eq 0 "$_rc" "exit"
   assert_contains "$_out" "systemMessage" "message"
   assert_contains "$_out" "elvis failed" "text"
-  assert_contains "$_out" "build elvis from master" "6.0.0 hint"
+  assert_contains "$_out" "upgrade to 6.0.1 or newer" "6.0.0 hint"
   hook post s1 "$F"
   assert_eq 0 "$_rc" "exit 2nd"
   assert_eq "" "$_out" "silent 2nd"

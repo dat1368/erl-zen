@@ -167,7 +167,7 @@ case "$rc" in
     system_message "erl-zen: elvis timed out on $rel; skipping."
     exit 0 ;;
   3)
-    notify_once notified-error "erl-zen: elvis failed on $rel (check elvis.config; if this is elvis 6.0.0, build elvis from master, see README); skipping."
+    notify_once notified-error "erl-zen: elvis failed on $rel (check elvis.config; if this is elvis 6.0.0, upgrade to 6.0.1 or newer, see README); skipping."
     exit 0 ;;
 esac
 

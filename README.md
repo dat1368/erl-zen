@@ -68,10 +68,10 @@ Runs elvis before and after every `Edit`, `Write` or `MultiEdit` on a `.erl` or 
 - Files under `_build`, `_checkouts` and `deps` are skipped.
 - It never blocks you: a missing or crashing elvis gives a one-time note, a timeout a short note.
 
-Optional: install elvis (needs OTP 27 or newer) to turn this hook on. Build it from the default branch, as below: release 6.0.0 fails with `--output-format parsable`, which the hook uses (fixed in inaka/elvis#617, commit 4aa2540, not yet in a release; a release newer than 6.0.0 will work).
+Optional: install elvis 6.0.1 or newer (needs OTP 27 or newer) to turn this hook on. Release 6.0.0 fails with `--output-format parsable`, which the hook uses (fixed in inaka/elvis#617, released in 6.0.1).
 
 ```bash
-git clone https://github.com/inaka/elvis
+git clone --branch 6.0.1 https://github.com/inaka/elvis
 cd elvis
 rebar3 escriptize
 export PATH=${PWD}/_build/default/bin:${PATH}   # add to your shell profile
@@ -162,7 +162,7 @@ Rule content covers OTP 25 and newer. `references/otp-versions.md` lists the fir
 
 - Claude Code.
 - macOS or Linux. Hooks are bash scripts; Windows is not supported.
-- Hooks need `bash` and `git`; the lint hook also needs elvis built from master (commit 4aa2540 or later, see above) on `PATH` (optional).
+- Hooks need `bash` and `git`; the lint hook also needs elvis 6.0.1 or newer (see above) on `PATH` (optional).
 - Build tools: rebar3 or erlang.mk.
 - OTP 25 or newer for the skills; OTP 27 or newer for the lint hook (elvis 6).
 
@@ -331,7 +331,7 @@ No. It is for Erlang only and does not apply to `.ex` or `.exs` files.
 
 ### Do I need elvis?
 
-No, it is optional. The skills and the build check work without it. For the lint hook, build elvis from master at commit 4aa2540 or later, because release 6.0.0 fails with `--output-format parsable`.
+No, it is optional. The skills and the build check work without it. For the lint hook, use elvis 6.0.1 or newer, because release 6.0.0 fails with `--output-format parsable`.
 
 ### Which OTP versions does it support?
 
