@@ -20,8 +20,9 @@ user_cfg="${XDG_CONFIG_HOME:-$HOME/.config}/erl-zen/config"
 # repo_cfg: the repo's .erl-zen.config; prints the path to create when none.
 repo_cfg() {
   local top d
-  top="$(git rev-parse --show-toplevel 2>/dev/null)" || top="$PWD"
-  d="$PWD"
+  # Physical paths: git prints one, and $PWD may go through a symlink.
+  d="$(pwd -P)"
+  top="$(git rev-parse --show-toplevel 2>/dev/null)" || top="$d"
   while :; do
     [ -f "$d/.erl-zen.config" ] && { printf '%s' "$d/.erl-zen.config"; return 0; }
     { [ "$d" = "$top" ] || [ "$d" = "/" ] || [ -z "$d" ]; } && break

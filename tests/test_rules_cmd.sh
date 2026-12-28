@@ -6,7 +6,8 @@ cd "$(dirname "$0")/.." || exit 1
 
 ROOT="$PWD"
 RULES="$ROOT/scripts/rules.sh"
-_base="$(mktemp -d)"
+# Physical path: git and rules.sh print it, and macOS temp dirs are symlinks.
+_base="$(cd "$(mktemp -d)" && pwd -P)"
 trap 'rm -rf "$_base"' EXIT
 _n=0
 
@@ -40,6 +41,14 @@ test_off_creates_repo_file_at_toplevel() {
   assert_contains "$_out" "Turned off STY-05 OTP-15" "message"
   rules off STY-05
   assert_eq 1 "$(grep -c '"STY-05"' "$CFG")" "no duplicate"
+}
+
+test_symlinked_path_stays_in_repo() {
+  setup
+  ln -s "$T" "$T/link"
+  printf '{disable, ["STY-05"]}.\n' > "$T/.erl-zen.config"
+  _out="$(cd "$T/link/repo/src" && bash "$RULES")"
+  assert_contains "$_out" "repo ($CFG): none" "config above the repo ignored"
 }
 
 test_off_unknown_id_changes_nothing() {
