@@ -187,13 +187,13 @@ lint_file "$tmp.after"
 rc=$?
 case "$rc" in
   4)
-    notify_once notified-missing "erl-zen: elvis not found, so style checks are skipped. Install it: git clone https://github.com/inaka/elvis && cd elvis && rebar3 escriptize, then put _build/default/bin on your PATH."
+    notify_once notified-missing "erl-zen: elvis not found, so style checks are skipped. Install it: git clone --branch 6.0.1 https://github.com/inaka/elvis && cd elvis && rebar3 escriptize, then put _build/default/bin on your PATH."
     exit 0 ;;
   124)
     system_message "erl-zen: elvis timed out on $rel; skipping."
     exit 0 ;;
   3)
-    notify_once notified-error "erl-zen: elvis failed on $rel (check elvis.config; if this is elvis 6.0.0, build elvis from master, see README); skipping."
+    notify_once notified-error "erl-zen: elvis failed on $rel (check elvis.config; if this is elvis 6.0.0, upgrade to 6.0.1 or newer, see README); skipping."
     exit 0 ;;
 esac
 

@@ -37,9 +37,8 @@ jobs:
           rebar3-version: "3"
       - name: Build elvis
         run: |
-          # Same commit as ci.yml: release 6.0.0 crashes with --output-format parsable.
-          git clone https://github.com/inaka/elvis "$RUNNER_TEMP/elvis"
-          git -C "$RUNNER_TEMP/elvis" checkout 4aa2540
+          # Same release as ci.yml: 6.0.0 crashes with --output-format parsable.
+          git clone --depth 1 --branch 6.0.1 https://github.com/inaka/elvis "$RUNNER_TEMP/elvis"
           (cd "$RUNNER_TEMP/elvis" && rebar3 escriptize)
           echo "$RUNNER_TEMP/elvis/_build/default/bin" >> "$GITHUB_PATH"
       - name: Scan date
