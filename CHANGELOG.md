@@ -2,7 +2,7 @@
 
 All notable changes to erl-zen are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
-## [0.2.0] - unreleased
+## [0.2.0] - 2026-12-28
 
 ### Added
 
@@ -39,5 +39,6 @@ Mostly install docs and discoverability, plus three OTP 29 rules from the new da
 
 First release: the `erl-zen` and `erl-zen-review` skills, nine references with 137 rules, the elvis hook and the build hook. See the [release notes](https://github.com/dat1368/erl-zen/releases/tag/v0.1.0).
 
+[0.2.0]: https://github.com/dat1368/erl-zen/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/dat1368/erl-zen/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/dat1368/erl-zen/releases/tag/v0.1.0
