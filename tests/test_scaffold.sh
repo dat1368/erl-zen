@@ -79,6 +79,7 @@ test_ci_pins_elvis() {
   assert_contains "$(cat "$CI" 2>/dev/null)" "--branch 6.0.1" "elvis release pinned"
   assert_not_contains "$(cat "$CI" 2>/dev/null)" "--branch 6.0.0" "no 6.0.0 tag"
 }
+test_ci_validates_plugin() { assert_contains "$(cat "$CI" 2>/dev/null)" "claude plugin validate --strict ." "strict validation"; }
 test_ci_runs_suites() {
   local t
   for t in run.sh integration.sh check_references.sh; do

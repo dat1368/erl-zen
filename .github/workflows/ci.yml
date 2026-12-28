@@ -4,8 +4,17 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch: # rule-scan/pending.sh starts CI on its pull request
 
 jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate the plugin manifest
+        run: |
+          npm install -g @anthropic-ai/claude-code@2.1.357
+          claude plugin validate --strict .
   test:
     runs-on: ubuntu-latest
     strategy:
