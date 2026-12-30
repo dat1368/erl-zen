@@ -19,4 +19,4 @@ body:
     id: env
     attributes:
       label: OS, OTP version, build tool, elvis version
-      placeholder: macOS 15, OTP 28, rebar3 3.24, elvis 4aa2540
+      placeholder: macOS 15, OTP 28, rebar3 3.24, elvis 6.0.1

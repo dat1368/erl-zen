@@ -3,7 +3,10 @@ name: Rule scan
 # Every day: Claude (Opus) checks the rules against new OTP releases and the
 # official docs and proposes edits, a second Opus session reviews each edit,
 # and .github/rule-scan/finalize.sh keeps only approved edits that pass the
-# checks. The log and the README line are committed to main on every run.
+# checks. Nothing here pushes to main: .github/rule-scan/pending.sh puts the
+# edits on the rule-scan/pending branch and opens a pull request for a person to
+# review. A run with no rule changes commits nothing; its result is in the run
+# summary.
 
 on:
   schedule:
@@ -12,13 +15,18 @@ on:
 
 permissions:
   contents: write
-  pages: write
+  pull-requests: write # open the pull request
+  actions: write # start CI on it
 
 concurrency:
   group: rule-scan
   cancel-in-progress: false
 
 env:
+  GIT_AUTHOR_NAME: datnguyen-tt
+  GIT_AUTHOR_EMAIL: 65646569+datnguyen-tt@users.noreply.github.com
+  GIT_COMMITTER_NAME: datnguyen-tt
+  GIT_COMMITTER_EMAIL: 65646569+datnguyen-tt@users.noreply.github.com
   ALLOWED_FETCH: >-
     WebFetch(domain:www.erlang.org),WebFetch(domain:erlang.org),WebFetch(domain:github.com),WebFetch(domain:raw.githubusercontent.com),WebFetch(domain:hexdocs.pm),WebFetch(domain:rebar3.org),WebFetch(domain:erlang.mk),WebFetch(domain:ferd.github.io),WebFetch(domain:www.erlang-in-anger.com),WebFetch(domain:proper-testing.github.io)
 
@@ -31,15 +39,15 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
+          fetch-depth: 0
       - uses: erlef/setup-beam@v1
         with:
           otp-version: "28"
           rebar3-version: "3"
       - name: Build elvis
         run: |
-          # Same commit as ci.yml: release 6.0.0 crashes with --output-format parsable.
-          git clone https://github.com/inaka/elvis "$RUNNER_TEMP/elvis"
-          git -C "$RUNNER_TEMP/elvis" checkout 4aa2540
+          # Same release as ci.yml: 6.0.0 crashes with --output-format parsable.
+          git clone --depth 1 --branch 6.0.1 https://github.com/inaka/elvis "$RUNNER_TEMP/elvis"
           (cd "$RUNNER_TEMP/elvis" && rebar3 escriptize)
           echo "$RUNNER_TEMP/elvis/_build/default/bin" >> "$GITHUB_PATH"
       - name: Scan date
@@ -47,6 +55,10 @@ jobs:
         run: |
           echo "date=$(date -u +%F)" >> "$GITHUB_OUTPUT"
           mkdir -p .rule-scan
+      - name: Start from the pending branch
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash .github/rule-scan/pending.sh start
 
       - name: Scan rules
         id: scan
@@ -101,7 +113,7 @@ jobs:
             --max-turns 60
             --allowedTools "Read,Glob,Grep,Edit,Write,${{ env.ALLOWED_FETCH }},Bash(git diff:*),Bash(git show:*),Bash(bash tests/check_references.sh:*)"
           prompt: |
-            You review proposed edits to the Erlang/OTP rules of the erl-zen plugin before they go to main. Another session made them; be strict.
+            You review proposed edits to the Erlang/OTP rules of the erl-zen plugin before they go into a pull request. Another session made them; be strict.
             Read CONTRIBUTING.md for the rule format, .rule-scan/scan.md for the claimed reasons, and `git diff HEAD -- skills` for the edits.
 
             For every rule ID that was added, removed or changed, approve it only if all of these hold:
@@ -124,21 +136,19 @@ jobs:
           SCAN_DATE: ${{ steps.day.outputs.date }}
           SCAN_OUTCOME: ${{ steps.scan.outcome }}
           REVIEW_OUTCOME: ${{ steps.review.outcome }}
-        run: bash .github/rule-scan/finalize.sh
+        run: |
+          git checkout -q HEAD -- .github # the scan can write files; run the committed scripts
+          bash .github/rule-scan/finalize.sh
+          # The newest log entry, also when nothing changed.
+          awk '/^## / && n++ { exit } n' docs/rule-scan-log.md >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Commit and push to main
+      - name: Open or update the pull request
+        if: steps.finalize.outputs.summary != 'no rule changes'
         env:
           SCAN_DATE: ${{ steps.day.outputs.date }}
           SUMMARY: ${{ steps.finalize.outputs.summary }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          git add -A -- skills README.md docs .claude-plugin
-          git -c user.name=datnguyen-tt -c user.email=65646569+datnguyen-tt@users.noreply.github.com \
-            commit -q -m "[skill] daily rule scan $SCAN_DATE: $SUMMARY"
-          git pull -q --rebase origin main
-          git push origin HEAD:main
-          # Pushes made with GITHUB_TOKEN may not start a Pages build.
-          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" >/dev/null || echo "Pages build request failed"
+        run: bash .github/rule-scan/pending.sh publish
 
       - name: Fail when the scan did not run
         if: steps.scan.outcome != 'success'

@@ -4,7 +4,8 @@
 # Run from anywhere, after the scan and review steps have edited the working
 # tree. It keeps reviewed rule changes or drops them, regenerates the rule
 # indexes and counts, runs the checks, prepends an entry to
-# docs/rule-scan-log.md and rewrites the "Last rule scan:" line in README.md.
+# docs/rule-scan-log.md and, for a rule change, rewrites the "Last rule change:"
+# line in README.md.
 # It never commits. The one-line summary goes to stdout and, in Actions, to
 # $GITHUB_OUTPUT as "summary".
 #
@@ -32,7 +33,7 @@ notes=""
 note() { notes="${notes:+$notes }$1"; }
 
 # Put back every tracked file outside skills/ and drop new files in the paths
-# the workflow commits, so only rule edits reach main.
+# the workflow commits, so only rule edits reach the pull request.
 git diff --name-only HEAD | grep -v '^skills/' | while IFS= read -r f; do git checkout -q HEAD -- "$f"; done
 git ls-files --others --exclude-standard -- docs .claude-plugin | while IFS= read -r f; do rm -f "$f"; done
 
@@ -150,8 +151,10 @@ awk -v entry="$tmp/entry" '
   END { if (!done) { while ((getline l < entry) > 0) print l } }
 ' "$LOG" > "$tmp/log" && mv "$tmp/log" "$LOG"
 
-line="Last rule scan: $date, $summary. See the [scan log](docs/rule-scan-log.md)."
-awk -v line="$line" '/^Last rule scan:/ { print line; next } { print }' README.md > "$tmp/readme" && mv "$tmp/readme" README.md
+if [ "$summary" != "no rule changes" ]; then
+  line="Last rule change: $date, $summary. See the [scan log](docs/rule-scan-log.md)."
+  awk -v line="$line" '/^Last rule change:/ { print line; next } { print }' README.md > "$tmp/readme" && mv "$tmp/readme" README.md
+fi
 
 echo "$summary"
 [ -n "$GITHUB_OUTPUT" ] && echo "summary=$summary" >> "$GITHUB_OUTPUT"
