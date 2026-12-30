@@ -52,7 +52,7 @@ bash tests/check_references.sh # rule format, sources, examples compile
 bash tests/integration.sh      # needs elvis and rebar3 on PATH
 ```
 
-Some unit tests need `erl` and `erlc` on `PATH`. CI runs everything on OTP 27 and 28.
+Some unit tests need `erl` and `erlc` on `PATH`. CI runs everything on OTP 27, 28 and 29.
 
 ## Pull requests
 

@@ -109,7 +109,12 @@ test_run_with_timeout_kills_grandchild() {
   assert_eq 124 "$rc" "timeout code"
   pid=$(cat "$_tmp/gpid")
   sleep 0.3
-  assert_exit 1 "grandchild killed" -- kill -0 "$pid"
+  # The killed grandchild is an orphan. Where PID 1 does not reap orphans (some
+  # containers), it stays a zombie, which kill -0 still finds, so check its state.
+  case "$(ps -o stat= -p "$pid" 2>/dev/null)" in
+    ''|Z*) ;;
+    *) _assert_fail "grandchild killed: $pid still running" ;;
+  esac
 }
 test_run_with_timeout_kills_term_ignorer() {
   local start rc

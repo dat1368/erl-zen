@@ -2,6 +2,21 @@
 
 The [rule scan](../.github/workflows/rule-scan.yml) runs every day. It checks the rules in `skills/erl-zen/references/` against new OTP releases and the official docs, and a second review approves each edit. Edits then wait in a pull request until a person merges them. Runs with no rule changes are listed here up to 2026-12-27; later ones are only in the run summary on GitHub. Newest first.
 
+## 2026-12-30
+- Added: none
+- Removed: none
+- Updated: none
+
+## 2026-12-29
+- Added: none
+- Removed: none
+- Updated: none
+
+## 2026-12-28
+- Added: none
+- Removed: none
+- Updated: none
+
 ## 2026-12-27
 - Added: none
 - Removed: none
