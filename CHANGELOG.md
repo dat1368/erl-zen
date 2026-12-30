@@ -14,6 +14,8 @@ All notable changes to erl-zen are listed here. Versions follow [Semantic Versio
 ### Changed
 
 - The lint hook now asks for elvis 6.0.1 or newer, the first release with the `--output-format parsable` fix ([inaka/elvis#617](https://github.com/inaka/elvis/pull/617)). There is no need to build elvis from its default branch any more; an elvis built from commit 4aa2540 or later keeps working ([#12](https://github.com/dat1368/erl-zen/issues/12)).
+- The daily rule scan opens a pull request instead of pushing to `main`, so a person reads every rule change before users can get it. CI now fails on dangerous patterns in rules, hooks and scripts, and validates the plugin manifest ([#13](https://github.com/dat1368/erl-zen/issues/13)).
+- README: how often releases come out, how to update, and what the plugin runs on your machine ([#13](https://github.com/dat1368/erl-zen/issues/13)).
 
 ## [0.1.1] - 2026-12-20
 
