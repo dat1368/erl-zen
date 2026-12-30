@@ -66,21 +66,42 @@ bin="${ERL_ZEN_ELVIS:-elvis}"
 tmp="$cache/.tmp.$$"
 trap 'rm -f "$tmp".*' EXIT
 
-# find_config: first elvis.config from the project root up to the git
-# toplevel (or the filesystem root), else the plugin default.
-find_config() {
+# find_up <name>: first <name> from the project root up to the git toplevel
+# (or the filesystem root); returns 1 if none.
+find_up() {
   local d="$root"
   while :; do
-    if [ -f "$d/elvis.config" ]; then
-      printf '%s' "$d/elvis.config"
+    if [ -f "$d/$1" ]; then
+      printf '%s' "$d/$1"
       return 0
     fi
     { [ -e "$d/.git" ] || [ "$d" = "/" ] || [ -z "$d" ]; } && break
     d="${d%/*}"
     [ -n "$d" ] || d="/"
   done
-  printf '%s' "$plugin_root/config/elvis.config"
+  return 1
 }
+
+# find_config: the repo's elvis.config, else the plugin default.
+find_config() {
+  find_up elvis.config || printf '%s' "$plugin_root/config/elvis.config"
+}
+
+# Rules turned off in the repo's .erl-zen.config or the user's
+# ~/.config/erl-zen/config: elvis findings whose every erl-zen rule is
+# disabled are dropped; unknown IDs are noted once.
+off_rules=""
+unknown_ids=""
+user_rule_cfg="${XDG_CONFIG_HOME:-$HOME/.config}/erl-zen/config"
+{
+  rule_cfg="$(find_up .erl-zen.config)" && rule_config_ids "$rule_cfg"
+  [ -f "$user_rule_cfg" ] && rule_config_ids "$user_rule_cfg"
+} | sort -u > "$tmp.ids"
+if [ -s "$tmp.ids" ]; then
+  disabled_elvis_rules "$plugin_root/skills/erl-zen/references" "$tmp.ids" > "$tmp.off"
+  grep -q '^R' "$tmp.off" && off_rules=1
+  unknown_ids="$(awk -F'\t' '$1 == "U" { print $2 }' "$tmp.off" | sort | tr '\n' ' ')"
+fi
 
 # lint_file <outfile>: writes RULE<TAB>FUNCTION<TAB>LINE<TAB>MESSAGE lines.
 # Returns 0 ok, 124 timeout, 3 elvis failed, 4 elvis missing.
@@ -120,6 +141,10 @@ lint_file() {
       }
       print rule "\t" f "\t" n "\t" msg
     }' "$file" "$tmp.parsed" | sort -t "$TAB" -k3,3n > "$tmp.lint"
+  if [ -n "$off_rules" ]; then
+    awk -F'\t' 'FILENAME == ARGV[1] { if ($1 == "R") off[$2] = 1; next } !($1 in off)' "$tmp.off" "$tmp.lint" > "$tmp.kept"
+    mv "$tmp.kept" "$tmp.lint"
+  fi
   mv "$tmp.lint" "$out"
   return 0
 }
@@ -157,17 +182,18 @@ esac
 [ "${ERL_ZEN_DISABLE_ELVIS:-}" = 1 ] && exit 0
 [ -f "$file" ] || exit 0
 
+[ -n "$unknown_ids" ] && notify_once notified-unknown-ids "erl-zen: the rule config (.erl-zen.config or ~/.config/erl-zen/config) turns off rule IDs that do not exist: ${unknown_ids% }. Check the IDs in the rule index."
 lint_file "$tmp.after"
 rc=$?
 case "$rc" in
   4)
-    notify_once notified-missing "erl-zen: elvis not found, so style checks are skipped. Install it: git clone https://github.com/inaka/elvis && cd elvis && rebar3 escriptize, then put _build/default/bin on your PATH."
+    notify_once notified-missing "erl-zen: elvis not found, so style checks are skipped. Install it: git clone --branch 6.0.1 https://github.com/inaka/elvis && cd elvis && rebar3 escriptize, then put _build/default/bin on your PATH."
     exit 0 ;;
   124)
     system_message "erl-zen: elvis timed out on $rel; skipping."
     exit 0 ;;
   3)
-    notify_once notified-error "erl-zen: elvis failed on $rel (check elvis.config; if this is elvis 6.0.0, build elvis from master, see README); skipping."
+    notify_once notified-error "erl-zen: elvis failed on $rel (check elvis.config; if this is elvis 6.0.0, upgrade to 6.0.1 or newer, see README); skipping."
     exit 0 ;;
 esac
 

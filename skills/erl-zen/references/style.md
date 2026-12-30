@@ -760,8 +760,8 @@ process(_Req) -> {ok, done}.
 
 ### STY-30 Use `andalso` and `orelse`, not `and` and `or`
 - **Rule:** Combine boolean expressions with `andalso` and `orelse`, and in guards prefer `,` and `;`. Do not write `and` or `or` in new code, and do not rewrite existing uses outside the task.
-- **Why:** `and` and `or` always evaluate both sides, so the right side runs, and can crash, even when the left side already decides the result. They also bind tighter than comparisons, so `A > 0 and B > 0` is a syntax error unless each side is in parentheses. OTP 29 calls them legacy, rewrote its own code to drop them, and added the opt-in `warn_obsolete_bool_op` compiler warning for them.
-- **Source:** [compile](https://www.erlang.org/doc/apps/compiler/compile.html) (warn_obsolete_bool_op); [OTP 29.0 README](https://erlang.org/download/otp_src_29.0.readme) (OTP-19918, OTP-19744)
+- **Why:** `and` and `or` always evaluate both sides, so the right side runs, and can crash, even when the left side already decides the result. They also bind tighter than comparisons, so `A > 0 and B > 0` is a syntax error unless each side is in parentheses. OTP 29 calls them legacy, rewrote its own code to drop them, and added the opt-in `warn_obsolete_bool_op` compiler warning for them. In a guard, `;` is not the same as `orelse`: if a guard in a sequence raises an exception, that guard fails and the next guard after `;` is tried, while an exception inside an `orelse` fails the whole guard. So `f(X) when is_atom(element(3, X)); true -> 42` returns 42 for `X = 99`, and the `orelse true` version raises `function_clause`.
+- **Source:** [Erlang Reference Manual](https://www.erlang.org/doc/system/expressions.html#guard-sequences) (Guard Sequences); [compile](https://www.erlang.org/doc/apps/compiler/compile.html) (warn_obsolete_bool_op); [OTP 29.0 README](https://erlang.org/download/otp_src_29.0.readme) (OTP-19918, OTP-19744)
 - **Min OTP:** 25
 - **Elvis:** not lintable
 
@@ -781,4 +781,7 @@ is_valid(Item) -> is_map(Item).
 
 in_range(X) when is_integer(X), X >= 0, X =< 9 -> true;
 in_range(_) -> false.
+
+is_id(X) when is_integer(X); is_binary(X) -> true;
+is_id(_) -> false.
 ```

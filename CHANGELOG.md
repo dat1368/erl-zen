@@ -2,6 +2,21 @@
 
 All notable changes to erl-zen are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.2.0] - 2026-12-28
+
+### Added
+
+- `.erl-zen.config` at the project root: `{disable, [...]}` turns rules off for the skill, the review and the lint hook, and `{extra_rules, [...]}` adds team rules.
+- `/erl-zen:rules`: lists the rules turned off, and `off <ID>` / `on <ID>` edit `.erl-zen.config`. With `--user` it edits `~/.config/erl-zen/config`, which applies only to you. Claude runs it when asked "turn off STY-05 for this repo".
+- `/erl-zen:erl-zen-review` ends its findings with one line on how to turn a rule off.
+- Rule STY-30: use `andalso` and `orelse`, not `and` and `or`; in guards prefer `,` and `;`. OTP 29 calls `and` and `or` legacy. It cites the Guard Sequences section and shows how `;` differs from `orelse` when a guard raises an exception ([#12](https://github.com/dat1368/erl-zen/issues/12)). 141 rules in all.
+
+### Changed
+
+- The lint hook now asks for elvis 6.0.1 or newer, the first release with the `--output-format parsable` fix ([inaka/elvis#617](https://github.com/inaka/elvis/pull/617)). There is no need to build elvis from its default branch any more; an elvis built from commit 4aa2540 or later keeps working ([#12](https://github.com/dat1368/erl-zen/issues/12)).
+- The daily rule scan opens a pull request instead of pushing to `main`, so a person reads every rule change before users can get it. CI now fails on dangerous patterns in rules, hooks and scripts, and validates the plugin manifest ([#13](https://github.com/dat1368/erl-zen/issues/13)).
+- README: how often releases come out, how to update, and what the plugin runs on your machine ([#13](https://github.com/dat1368/erl-zen/issues/13)).
+
 ## [0.1.1] - 2026-12-20
 
 Mostly install docs and discoverability, plus three OTP 29 rules from the new daily rule scan and a build hook fix for non-UTF-8 locales.
@@ -31,5 +46,6 @@ Mostly install docs and discoverability, plus three OTP 29 rules from the new da
 
 First release: the `erl-zen` and `erl-zen-review` skills, nine references with 137 rules, the elvis hook and the build hook. See the [release notes](https://github.com/dat1368/erl-zen/releases/tag/v0.1.0).
 
+[0.2.0]: https://github.com/dat1368/erl-zen/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/dat1368/erl-zen/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/dat1368/erl-zen/releases/tag/v0.1.0

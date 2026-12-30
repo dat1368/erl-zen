@@ -31,7 +31,7 @@ test_no_changes_still_logs() {
   local out; out="$(SCAN_OUTCOME=success finalize)"
   assert_eq "no rule changes" "$out" "summary"
   assert_contains "$(cat "$repo/docs/rule-scan-log.md")" $'## 2030-01-02\n- Added: none\n- Removed: none\n- Updated: none' "log entry"
-  assert_contains "$(cat "$repo/README.md")" "Last rule scan: 2030-01-02, no rule changes." "README line"
+  assert_eq "" "$(cd "$repo" && git status --porcelain -- README.md)" "README untouched"
 }
 
 test_approved_update_kept_and_pages_regenerated() {
@@ -41,6 +41,7 @@ test_approved_update_kept_and_pages_regenerated() {
   local out; out="$(SCAN_OUTCOME=success REVIEW_OUTCOME=success finalize)"
   assert_eq "0 added, 0 removed, 1 updated" "$out" "summary"
   assert_contains "$(cat "$repo/docs/rule-scan-log.md")" "- Updated: CON-01" "log"
+  assert_contains "$(cat "$repo/README.md")" "Last rule change: 2030-01-02, 0 added, 0 removed, 1 updated." "README line"
   assert_eq "$(cd "$repo" && python3 tests/gen_rules_page.py)" "$(cat "$repo/docs/rules.html")" "rules.html regenerated"
 }
 

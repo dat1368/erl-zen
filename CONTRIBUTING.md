@@ -62,6 +62,20 @@ Some unit tests need `erl` and `erlc` on `PATH`. CI runs everything on OTP 27, 2
 
 ## Releases
 
-A pull request that changes what users get (a new or changed rule, a hook fix, a new skill feature) bumps `version` in `.claude-plugin/plugin.json` and in `docs/index.html`, and adds a `## [x.y.z]` section to `CHANGELOG.md`. Use a patch bump for fixes and rule wording, a minor bump for new rules or features. When it merges and CI passes on `main`, the [release workflow](.github/workflows/release.yml) tags `vx.y.z` and publishes a GitHub release with that CHANGELOG section. A merge that keeps the version releases nothing, and so do the daily rule-scan commits.
+A pull request that changes what users get (a new or changed rule, a hook fix, a new skill feature) adds its entry to `CHANGELOG.md`. A release bumps `version` in `.claude-plugin/plugin.json` and in `docs/index.html` and gives those entries a `## [x.y.z]` section. Installed users see nothing until the version changes. Use a patch bump for fixes and rule wording, a minor bump for new rules or features.
+
+When to release:
+
+- About once a week, when three or more rules were added, removed or changed since the last release.
+- After two weeks at the latest when fewer changes are waiting. With no changes, do not release.
+- Right away, as a patch, for a serious bug: a hook that breaks builds, or a rule that causes harm.
+
+For each rule, the CHANGELOG section gives the ID, whether it was added, changed or removed, and why. List a removed rule as deprecated; its ID is never used again. The scan does not edit `CHANGELOG.md`, so take the IDs since the last tag from [docs/rule-scan-log.md](docs/rule-scan-log.md).
+
+Before merging a rule change, read its whole diff. Rules are instructions that Claude follows on users' machines, and new installs take `main` as it is. `tests/test_trust.sh` blocks known dangerous patterns, but not a harmful rule in plain words.
+
+When the version bump merges and CI passes on `main`, the [release workflow](.github/workflows/release.yml) tags `vx.y.z` and publishes a GitHub release with that CHANGELOG section and a compare link. A merge that keeps the version releases nothing. Never move or delete a published tag; fix it with a new patch version.
+
+The [daily rule scan](.github/workflows/rule-scan.yml) never pushes to `main`. It collects its changes on `rule-scan/pending` and opens one pull request, which stays open until someone merges or closes it.
 
 By contributing, you agree that your work is licensed under the Apache License 2.0.
