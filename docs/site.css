@@ -99,9 +99,9 @@ em { font-family: var(--serif); font-style: italic; font-weight: 400; color: var
 }
 .gh:hover { background: var(--surface); border-color: var(--text); }
 .nav-sponsor { margin-left: -16px; }
-.heart { color: var(--accent); flex: none; }
+.cup { color: var(--accent); flex: none; }
 @media (max-width: 720px) { .nav-links { display: none; } .gh { margin-left: auto; } .nav-sponsor ~ .gh { margin-left: -16px; } }
-@media (max-width: 420px) { .nav-sponsor span { display: none; } .nav-sponsor { padding-inline: 10px; } }
+@media (max-width: 520px) { .nav-sponsor span { display: none; } .nav-sponsor { padding-inline: 10px; } }
 
 /* buttons */
 .btn {
@@ -350,7 +350,7 @@ h3 { font: 600 1.08rem/1.3 var(--sans); letter-spacing: -.01em; margin: 0 0 8px;
 .sponsor > div { flex: 1 1 26em; }
 .sponsor h2 { margin-bottom: 14px; }
 .sponsor .sub { margin: 0; }
-.btn-sponsor .heart { color: var(--accent-2); }
+.btn-sponsor .cup { color: var(--accent-2); }
 
 /* cta */
 .cta { position: relative; overflow: hidden; isolation: isolate; margin-top: clamp(80px, 12vw, 150px); padding: clamp(80px, 12vw, 140px) 0; border-top: 1px solid var(--line); background: linear-gradient(180deg, var(--bg-2), var(--bg)); }
