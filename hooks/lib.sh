@@ -209,12 +209,30 @@ rule_config_ids() {
     | grep -oE '[A-Z]+-[0-9]+' | sort -u
 }
 
-# disabled_elvis_rules <refs dir> <ids file>: prints "R<TAB>rule" for each
-# elvis rule whose every erl-zen rule ID is in <ids file>, and "U<TAB>id" for
-# each ID in <ids file> that no reference defines.
+# rule_config_extra <config>: the files listed under {extra_rules, [...]} in an
+# .erl-zen.config file, one per line, relative paths resolved against the
+# config file's directory. % comments are ignored; missing files are kept.
+rule_config_extra() {
+  local dir f
+  dir="$(cd "$(dirname "$1")" 2>/dev/null && pwd -P)" || return 0
+  sed 's/%.*//' "$1" 2>/dev/null | tr '\n' ' ' \
+    | grep -oE '\{[[:space:]]*extra_rules[[:space:]]*,[[:space:]]*\[[^]]*\]' \
+    | grep -oE '"[^"]+"' | tr -d '"' \
+    | while IFS= read -r f; do
+        case "$f" in /*) printf '%s\n' "$f" ;; *) printf '%s\n' "$dir/$f" ;; esac
+      done
+}
+
+# disabled_elvis_rules <refs dir> <ids file> [extra rule files...]: prints
+# "R<TAB>rule" for each elvis rule whose every rule ID is in <ids file>, and
+# "U<TAB>id" for each ID in <ids file> that neither the references nor an
+# extra rule file defines. Missing extra files are skipped.
 disabled_elvis_rules() {
-  local refs="$1" ids="$2"
+  local refs="$1" ids="$2" f
   [ -d "$refs" ] || return 0
+  shift 2
+  local files=("$refs"/*.md)
+  for f in "$@"; do [ -f "$f" ] && files+=("$f"); done
   awk '
     FILENAME == ARGV[1] { if ($0 != "") dis[$0] = 1; next }
     /^### [A-Z]+-[0-9]+ / { id = $2; known[id] = 1; next }
@@ -228,5 +246,5 @@ disabled_elvis_rules() {
     END {
       for (r in tot) if (off[r] == tot[r]) print "R\t" r
       for (i in dis) if (!(i in known)) print "U\t" i
-    }' "$ids" "$refs"/*.md
+    }' "$ids" "${files[@]}"
 }

@@ -32,9 +32,15 @@ repo_cfg() {
   printf '%s' "$top/.erl-zen.config"
 }
 
-# title <ID>: the rule's title from the references, or nothing.
+# title <ID>: the rule's title from the references or from an extra_rules file
+# of either config, or nothing.
 title() {
-  awk -v id="$1" '$1 == "###" && $2 == id { $1 = ""; $2 = ""; sub(/^ +/, ""); print; exit }' "$refs"/*.md
+  local files=("$refs"/*.md) c x
+  for c in "$(repo_cfg)" "$user_cfg"; do
+    [ -f "$c" ] || continue
+    while IFS= read -r x; do [ -f "$x" ] && files+=("$x"); done < <(rule_config_extra "$c")
+  done
+  awk -v id="$1" '$1 == "###" && $2 == id { $1 = ""; $2 = ""; sub(/^ +/, ""); print; exit }' "${files[@]}"
 }
 
 # show <label> <file>
@@ -132,7 +138,7 @@ case "$cmd" in
         *) printf 'erl-zen: %s is not a rule ID (like STY-05); nothing changed.\n' "$id"; exit 0 ;;
       esac
       if [ "$cmd" = off ] && [ -z "$(title "$id")" ]; then
-        printf 'erl-zen: no rule %s; nothing changed. See https://dat1368.github.io/erl-zen/rules.html\n' "$id"
+        printf 'erl-zen: no rule %s in the erl-zen rules or the extra_rules files; nothing changed. See https://dat1368.github.io/erl-zen/rules.html\n' "$id"
         exit 0
       fi
     done

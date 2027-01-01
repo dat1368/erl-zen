@@ -34,7 +34,7 @@ The repo may have `.erl-zen.config` (Erlang terms) next to `rebar.config` or hig
 - The user may also have `~/.config/erl-zen/config` (same format) for their own choices. A rule is off when either file disables it.
 - Read them before applying rules. Never apply or cite a disabled ID. Read every `extra_rules` file (paths relative to the config file) as one more reference; its IDs use the team's own prefix.
 - When the user asks to turn a rule off or on ("turn off STY-05 here"), run `../../scripts/rules.sh off STY-05` (or `on`; relative to this file's directory) from the project root, adding `--user` when it is only for them; it is what `/erl-zen:rules` runs. Then put the user's reason in a `%` comment after the ID. If the script is missing, edit the file yourself: create it at the project root, keep existing entries and comments. Edit it only when asked; this is the one exception to TL-09.
-- If an ID in `disable` is not a heading in `references/`, tell the user once and ignore it.
+- `disable` turns off team rules from `extra_rules` files the same way as erl-zen rules. If an ID in `disable` is not a heading in `references/` or in an `extra_rules` file, tell the user once and ignore it.
 
 ## 3. Core rules (always apply, unless disabled in `.erl-zen.config`)
 

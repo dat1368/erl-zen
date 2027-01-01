@@ -188,7 +188,7 @@ Put `.erl-zen.config` at the project root (Erlang terms, commit it so the whole 
 - **Just for you:** add `--user` to write `~/.config/erl-zen/config` instead, which is not in the repo. A rule is off when either file turns it off.
 - **From chat:** ask Claude "turn off STY-05 for this repo". It runs the same command and notes your reason in a comment. It changes these files only when you ask.
 - **By hand:** edit the file; IDs are in the [rule index](#rule-index).
-- **What it affects:** the skill skips disabled rules, `/erl-zen:erl-zen-review` does not report them, and the lint hook drops elvis findings whose rules are all disabled. An unknown ID gives a one-time note.
+- **What it affects:** the skill skips disabled rules, `/erl-zen:erl-zen-review` does not report them, and the lint hook drops elvis findings whose rules are all disabled. Team rule IDs from `extra_rules` files turn off the same way. An unknown ID gives a one-time note.
 - **Team rules:** each rule is a `### TEAM-01 Title` heading with `- **Rule:**` and `- **Why:**` lines, like the files in `skills/erl-zen/references/`. Claude applies them and the review cites their IDs.
 
 ## OTP versions

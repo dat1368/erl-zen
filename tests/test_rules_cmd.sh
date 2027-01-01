@@ -101,6 +101,43 @@ test_on_notes_rule_still_off_elsewhere() {
   assert_contains "$_out" "Still off in $USER_CFG: STY-01" "user file still turns it off"
 }
 
+# team_rules <file>: writes an extra_rules file with TEAM-01 and TEAM-02
+team_rules() {
+  mkdir -p "$(dirname "$1")"
+  printf '%s\n' '### TEAM-01 Log with the team logger' '- **Elvis:** not lintable' '' \
+    '### TEAM-02 Prefix every ETS table name' '- **Elvis:** not lintable' > "$1"
+}
+
+test_extra_rules_paths_resolved() {
+  setup
+  printf '%s\n' '{extra_rules, ["docs/team.md",  % ours' '               "/abs/other.md"]}.' '%% {extra_rules, ["no.md"]}.' > "$CFG"
+  assert_eq "$T/repo/docs/team.md /abs/other.md " "$(rule_config_extra "$CFG" | tr '\n' ' ')" "relative and absolute paths"
+}
+
+test_off_team_rule_from_extra_rules() {
+  setup
+  printf '%s\n' '{extra_rules, ["docs/team.md"]}.' > "$CFG"
+  team_rules "$T/repo/docs/team.md"
+  rules off team-02
+  assert_contains "$_out" "Turned off TEAM-02" "team rule turned off"
+  assert_eq "TEAM-02 " "$(ids "$CFG")" "in the repo file"
+  rules
+  assert_contains "$_out" "TEAM-02 Prefix every ETS table name" "listed with its title"
+  rules off TEAM-03
+  assert_contains "$_out" "no rule TEAM-03" "undefined team ID refused"
+  rules on TEAM-02
+  assert_eq "" "$(ids "$CFG")" "back on"
+}
+
+test_off_team_rule_from_user_extra_rules() {
+  setup
+  mkdir -p "$T/xdg/erl-zen"
+  printf '%s\n' '{extra_rules, ["mine.md"]}.' > "$USER_CFG"
+  team_rules "$T/xdg/erl-zen/mine.md"
+  rules off TEAM-01 --user
+  assert_eq "TEAM-01 " "$(ids "$USER_CFG")" "user extra_rules file is read"
+}
+
 test_command_file() {
   local c="commands/rules.md"
   assert_exit 0 "command exists" -- test -f "$c"
