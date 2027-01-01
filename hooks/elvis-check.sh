@@ -98,7 +98,13 @@ user_rule_cfg="${XDG_CONFIG_HOME:-$HOME/.config}/erl-zen/config"
   [ -f "$user_rule_cfg" ] && rule_config_ids "$user_rule_cfg"
 } | sort -u > "$tmp.ids"
 if [ -s "$tmp.ids" ]; then
-  disabled_elvis_rules "$plugin_root/skills/erl-zen/references" "$tmp.ids" > "$tmp.off"
+  # Team rules from extra_rules files can be turned off too.
+  extra=()
+  for c in "$(find_up .erl-zen.config)" "$user_rule_cfg"; do
+    [ -f "$c" ] || continue
+    while IFS= read -r x; do extra+=("$x"); done < <(rule_config_extra "$c")
+  done
+  disabled_elvis_rules "$plugin_root/skills/erl-zen/references" "$tmp.ids" "${extra[@]}" > "$tmp.off"
   grep -q '^R' "$tmp.off" && off_rules=1
   unknown_ids="$(awk -F'\t' '$1 == "U" { print $2 }' "$tmp.off" | sort | tr '\n' ' ')"
 fi

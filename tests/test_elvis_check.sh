@@ -462,6 +462,41 @@ test_rule_config_multiline_and_unknown_id() {
   assert_not_contains "$_out" "XYZ-99" "noted once"
 }
 
+test_rule_config_team_rule_not_unknown() {
+  setup
+  mkdir -p "$T/proj/docs"
+  printf '%s\n' '### TEAM-01 Log with the team logger' '- **Elvis:** not lintable' > "$T/proj/docs/team.md"
+  rule_cfg '{extra_rules, ["docs/team.md"]}.
+{disable, ["TEAM-01"]}.'
+  hook pre s1 "$F"
+  add_after "$F" "start() ->" "    %% VIOLATION no_deep_nesting"
+  hook post s1 "$F"
+  assert_eq 2 "$_rc" "other findings still reported"
+  assert_not_contains "$_out" "TEAM-01" "team rule ID is not reported as unknown"
+}
+
+test_rule_config_team_rule_elvis_check() {
+  setup
+  mkdir -p "$T/proj/docs"
+  # TEAM-01 also maps to no_deep_nesting, like STY-01.
+  printf '%s\n' '### TEAM-01 No nested case' '- **Elvis:** `no_deep_nesting`' > "$T/proj/docs/team.md"
+  rule_cfg '{extra_rules, ["docs/team.md"]}.
+{disable, ["STY-01"]}.'
+  hook pre s1 "$F"
+  add_after "$F" "start() ->" "    %% VIOLATION no_deep_nesting"
+  hook post s1 "$F"
+  assert_eq 2 "$_rc" "team rule still on: reported"
+  setup
+  mkdir -p "$T/proj/docs"
+  printf '%s\n' '### TEAM-01 No nested case' '- **Elvis:** `no_deep_nesting`' > "$T/proj/docs/team.md"
+  rule_cfg '{extra_rules, ["docs/team.md"]}.
+{disable, ["STY-01", "TEAM-01"]}.'
+  hook pre s1 "$F"
+  add_after "$F" "start() ->" "    %% VIOLATION no_deep_nesting"
+  hook post s1 "$F"
+  assert_eq 0 "$_rc" "both off: dropped"
+}
+
 test_rule_config_user_file() {
   setup
   mkdir -p "$XDG_CONFIG_HOME/erl-zen"

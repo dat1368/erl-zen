@@ -2,6 +2,12 @@
 
 All notable changes to erl-zen are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- `disable` now turns off team rules from `extra_rules` files. Before, `/erl-zen:rules off TEAM-01` said the rule did not exist, the skill treated the ID as unknown and kept applying the rule, and the lint hook reported it as an unknown ID. The lint hook also reads the `- **Elvis:**` line of team rules.
+
 ## [0.2.0] - 2026-12-28
 
 ### Added
