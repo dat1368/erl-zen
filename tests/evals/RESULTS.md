@@ -23,6 +23,9 @@ results above are unchanged.
 - Open gap: with the plugin, the first (c) run did not add a supervisor on its
   own; it only did so once the fixture had one to extend. Whether the skill
   makes the model create a supervisor in an app without one is untested.
+  Prompt d (2027-01-01) now covers this case with `fixture_nosup`, and
+  `tests/test_eval_check.sh` tests its checker. It has not been run against a
+  model yet, so there is no result for it here.
 
 - b: one list comprehension of binary segments wrapped in `iolist_to_binary`;
   no `++`, no `lists:flatten`; elvis clean.

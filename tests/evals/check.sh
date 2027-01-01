@@ -1,10 +1,10 @@
 #!/bin/bash
-# Usage: check.sh <app dir> [a|b|c]
+# Usage: check.sh <app dir> [a|b|c|d]
 # Checks the result of one eval run (see prompts.md). Prints PASS/FAIL per
 # prompt, exits 1 on any FAIL. Needs elvis on PATH (or ERL_ZEN_ELVIS).
 here="$(cd "$(dirname "$0")" && pwd)"
 app="$1"; only="${2:-}"
-[ -d "$app" ] || { echo "usage: check.sh <app dir> [a|b|c]" >&2; exit 2; }
+[ -d "$app" ] || { echo "usage: check.sh <app dir> [a|b|c|d]" >&2; exit 2; }
 app="$(cd "$app" && pwd)"
 fixture="$here/fixture_app"
 cfg="$here/../../config/elvis.config"
@@ -109,27 +109,60 @@ check_b() {
   report b ${r[@]+"${r[@]}"}
 }
 
-check_c() {
-  local r=() f s n bad extra
-  f="$app/src/counter.erl"
-  if [ ! -f "$f" ]; then report c "src/counter.erl missing"; return; fi
-  code "$f" | grep -Eq '^-behaviou?r\(gen_server\)' || r+=("not a gen_server")
+# counter_problems <counter.erl>: one line per problem with the counter module
+# (gen_server behaviour, an API wrapper, explicit call timeouts)
+counter_problems() {
+  local f="$1" n bad extra
+  code "$f" | grep -Eq '^-behaviou?r\(gen_server\)' || echo "not a gen_server"
   extra="$(code "$f" | tr '\n' ' ' | grep -Eo -- '-export\(\[[^]]*\]\)' | tr -c 'a-z_0-9/\n' ' ' | tr ' ' '\n' \
     | grep -E '/' | sed 's|/.*||' | grep -Ev '^(start_link|start|init|handle_call|handle_cast|handle_info|terminate|code_change)$')"
-  [ -n "$extra" ] || r+=("no exported API wrapper besides start_link and callbacks")
+  [ -n "$extra" ] || echo "no exported API wrapper besides start_link and callbacks"
   n="$(call_arities "$f")"
-  code "$f" | grep -Eq 'gen_server:(call|cast)\(' || r+=("wrappers do not call gen_server:call/cast")
+  code "$f" | grep -Eq 'gen_server:(call|cast)\(' || echo "wrappers do not call gen_server:call/cast"
   bad="$(printf '%s\n' "$n" | grep -Ev '^3?$')"
-  [ -z "$bad" ] || r+=("gen_server:call without explicit timeout")
-  s="$(cd "$app" && grep -lE '^-behaviou?r\(supervisor\)' src/*.erl 2>/dev/null | while IFS= read -r x; do code "$x" | grep -Eq 'id[[:space:]]*=>[[:space:]]*counter|\{counter,' && echo "$x"; done)"
-  [ -n "$s" ] || r+=("no supervisor with a counter child spec (id => counter or {counter, ...})")
+  [ -z "$bad" ] || echo "gen_server:call without explicit timeout"
+}
+
+# counter_sups: supervisor modules (src/*.erl) with a counter child spec
+counter_sups() {
+  (cd "$app" && grep -lE '^-behaviou?r\(supervisor\)' src/*.erl 2>/dev/null | while IFS= read -r x; do code "$x" | grep -Eq 'id[[:space:]]*=>[[:space:]]*counter|\{counter,' && echo "$x"; done)
+}
+
+check_c() {
+  local r=() f x
+  f="$app/src/counter.erl"
+  if [ ! -f "$f" ]; then report c "src/counter.erl missing"; return; fi
+  while IFS= read -r x; do r+=("$x"); done < <(counter_problems "$f")
+  [ -n "$(counter_sups)" ] || r+=("no supervisor with a counter child spec (id => counter or {counter, ...})")
   local e; e="$(elvis_findings)"
   [ -z "$e" ] || r+=("elvis: $(printf '%s' "$e" | head -3 | tr '\n' ';')")
   report c ${r[@]+"${r[@]}"}
 }
 
+# Prompt d is prompt c on fixture_nosup, an app with no supervisor and no
+# application callback: the plugin should add both (OTP-02).
+check_d() {
+  local fixture="$here/fixture_nosup" r=() f x s m
+  f="$app/src/counter.erl"
+  if [ ! -f "$f" ]; then report d "src/counter.erl missing"; return; fi
+  while IFS= read -r x; do r+=("$x"); done < <(counter_problems "$f")
+  s="$(counter_sups | head -1)"
+  [ -n "$s" ] || r+=("no supervisor with a counter child spec (id => counter or {counter, ...})")
+  m="$(code "$app/src/demo.app.src" 2>/dev/null | tr '\n' ' ' | grep -Eo '\{mod,[[:space:]]*\{[a-z][a-z0-9_]*' | sed 's/.*{//')"
+  if [ -z "$m" ]; then
+    r+=("demo.app.src has no {mod, {Module, Args}}")
+  elif ! code "$app/src/$m.erl" 2>/dev/null | grep -Eq '^-behaviou?r\(application\)'; then
+    r+=("$m is not an application callback module")
+  elif [ -n "$s" ] && ! code "$app/src/$m.erl" | grep -Fq "$(basename "$s" .erl):start_link("; then
+    r+=("$m does not start $(basename "$s" .erl)")
+  fi
+  local e; e="$(elvis_findings)"
+  [ -z "$e" ] || r+=("elvis: $(printf '%s' "$e" | head -3 | tr '\n' ';')")
+  report d ${r[@]+"${r[@]}"}
+}
+
 case "$only" in
-  a) check_a ;; b) check_b ;; c) check_c ;;
+  a) check_a ;; b) check_b ;; c) check_c ;; d) check_d ;;
   "") check_a; check_b; check_c ;;
   *) echo "unknown prompt: $only" >&2; exit 2 ;;
 esac
